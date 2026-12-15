@@ -51,6 +51,7 @@ const mono = { fontFamily: 'var(--font-plex-mono), monospace' }
 
 import { cached } from '@/lib/server-cache'
 import { TIER_LABEL as TIER_LABEL_BY_KEY, TIER_ORDER as TIER_ORDER_BY_KEY } from '@/lib/tiers'
+import PecasExplorer from '@/components/PecasExplorer'
 const TIER_LABEL: Record<string, string> = TIER_LABEL_BY_KEY
 const TIER_ORDER: Record<string, number> = TIER_ORDER_BY_KEY
 function brl(n: number | null): string {
@@ -154,72 +155,13 @@ export default async function PecasPage() {
         </section>
       )}
 
-      {/* Banco de FPS ao vivo */}
-      <section className="mb-14">
-        <h2 className="text-2xl mb-1" style={syne}>Banco de FPS — estimativas a 1080p</h2>
-        <p className="text-sm text-secondary mb-4">
-          CPU de referência: <strong>{ref?.name ?? '—'}</strong>. Valores são{' '}
-          <strong>estimativas</strong> (método âncora+escala), não medições. Fonte pública + banda de
-          confiança (±16–22% em 1080p). <a href="/como-medimos" style={{ color: 'var(--accent-gold)' }}>como medimos →</a>
-        </p>
-        <div style={{ overflowX: 'auto' }}>
-          <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border, #333)' }}>
-                <th className="text-left py-2 pr-4" style={syne}>GPU</th>
-                {games.map(([, label]) => (
-                  <th key={label} className="text-right py-2 px-3" style={mono}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {gpus.map((g) => (
-                <tr key={g.id} style={{ borderBottom: '1px solid var(--border, #222)' }}>
-                  <td className="py-2 pr-4">{g.name}</td>
-                  {games.map(([slug]) => {
-                    const v = fpsByGpu[g.id]?.[slug]
-                    return (
-                      <td key={slug} className="text-right py-2 px-3 num-mono" style={mono}>
-                        {v !== undefined ? `${Math.round(v)}` : '—'}
-                        <span className="text-secondary" style={{ fontSize: '0.7em' }}> fps</span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Catálogo */}
-      <section>
-        <h2 className="text-2xl mb-4" style={syne}>No catálogo</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {gpus.map((g) => (
-            <div key={g.id} className="card flex justify-between items-center">
-              <div>
-                <div style={syne}>{g.name}</div>
-                <div className="text-xs text-secondary">{g.brand} · {spec(g, 'vram_gb')}GB · {spec(g, 'tdp_w')}W</div>
-              </div>
-              <div className="text-xs num-mono" style={{ ...mono, color: 'var(--text-mono)' }}>
-                {spec(g, 'length_mm')}mm
-              </div>
-            </div>
-          ))}
-          {cpus.map((c) => (
-            <div key={c.id} className="card flex justify-between items-center">
-              <div>
-                <div style={syne}>{c.name}</div>
-                <div className="text-xs text-secondary">{c.brand} · {spec(c, 'socket')} · {spec(c, 'cores')}c/{spec(c, 'threads')}t</div>
-              </div>
-              <div className="text-xs num-mono" style={{ ...mono, color: 'var(--text-mono)' }}>
-                {spec(c, 'tdp_w')}W
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Banco de FPS interativo + Catálogo */}
+      <PecasExplorer
+        gpus={gpus}
+        cpus={cpus}
+        initialCpuId={ref?.id ?? null}
+        initialFps={fpsByGpu}
+      />
     </div>
   )
 }

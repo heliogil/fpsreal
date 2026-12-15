@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     'Comparador brasileiro de PCs gamer. Com seu orçamento e seus jogos, o melhor R$ por FPS hoje — e cada build medida contra o Rei. A gente não inventa FPS: toda métrica com fonte, data e banda de confiança.',
 }
 
-/** Crown mark — the brand symbol (the Harpia stays out of the product UI per the handoff). */
+/** Crown mark — símbolo da marca (o motor Harpia roda nos bastidores). */
 function CrownWordmark() {
   return (
     <span

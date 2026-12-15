@@ -71,8 +71,9 @@ async def list_products(
     products = result.scalars().unique().all()
 
     out: List[ProductOut] = []
+    cheapest_map = await _cheapest_offers_by_product(db, [p.id for p in products])
     for p in products:
-        cheapest = await _cheapest_offer(db, p.id)
+        cheapest = cheapest_map.get(p.id)
         out.append(
             ProductOut(
                 id=p.id,
@@ -111,23 +112,32 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)) -> Pr
     )
 
 
+async def _cheapest_offers_by_product(
+    db: AsyncSession, product_ids: List[int]
+) -> dict[int, OfferSummary]:
+    """Return the cheapest *available* offer per product_id in a single query."""
+    if not product_ids:
+        return {}
+    stmt = (
+        select(Variant.product_id, Offer)
+        .join(Variant, Variant.id == Offer.variant_id)
+        .where(Variant.product_id.in_(product_ids), Offer.is_available.is_(True))
+        .order_by(Variant.product_id.asc(), Offer.price_brl.asc())
+    )
+    rows = (await db.execute(stmt)).all()
+    out: dict[int, OfferSummary] = {}
+    for pid, offer in rows:
+        if pid not in out:
+            out[pid] = OfferSummary(
+                merchant_id=offer.merchant_id,
+                price_brl=float(offer.price_brl),
+                url=offer.url,
+                affiliate_url=offer.affiliate_url,
+                is_available=offer.is_available,
+            )
+    return out
+
+
 async def _cheapest_offer(db: AsyncSession, product_id: int) -> Optional[OfferSummary]:
     """Return the cheapest *available* offer for a product, across all variants."""
-    stmt = (
-        select(Offer)
-        .join(Variant, Variant.id == Offer.variant_id)
-        .where(Variant.product_id == product_id, Offer.is_available.is_(True))
-        .order_by(Offer.price_brl.asc())
-        .limit(1)
-    )
-    result = await db.execute(stmt)
-    offer = result.scalar_one_or_none()
-    if offer is None:
-        return None
-    return OfferSummary(
-        merchant_id=offer.merchant_id,
-        price_brl=float(offer.price_brl),
-        url=offer.url,
-        affiliate_url=offer.affiliate_url,
-        is_available=offer.is_available,
-    )
+    return (await _cheapest_offers_by_product(db, [product_id])).get(product_id)

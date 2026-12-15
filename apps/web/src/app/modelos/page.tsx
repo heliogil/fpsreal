@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { timingSafeEqual } from 'node:crypto'
 import { notFound } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import {
@@ -61,13 +62,19 @@ function Thumb({ children, w, h }: { children: ReactNode; w: number; h: number }
   )
 }
 
+function safeEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a)
+  const bb = Buffer.from(b)
+  return ba.length === bb.length && timingSafeEqual(ba, bb)
+}
+
 export default async function ModelosPage(props: {
   searchParams: Promise<{ token?: string }>
 }) {
   const searchParams = await props.searchParams
   const envToken = process.env.VISUALS_REVIEW_TOKEN
   const token = searchParams.token ?? ''
-  if (!envToken || token !== envToken) notFound()
+  if (!envToken || !safeEqual(token, envToken)) notFound()
 
   const data = await getVisualsReview(token)
   if (!data) {
@@ -80,19 +87,25 @@ export default async function ModelosPage(props: {
     )
   }
 
-  // server actions — leem o token do próprio form (mesmo segredo que abriu a folha)
+  // server actions — leem o token do próprio form e validam em tempo constante
   async function approve(formData: FormData) {
     'use server'
+    const expected = process.env.VISUALS_REVIEW_TOKEN
     const t = String(formData.get('token') ?? '')
     const skus = formData.getAll('sku').map(String)
-    if (t && skus.length) await postVisualsAction(t, 'approve', skus)
+    if (expected && safeEqual(t, expected) && skus.length) {
+      await postVisualsAction(t, 'approve', skus)
+    }
     revalidatePath('/modelos')
   }
   async function revoke(formData: FormData) {
     'use server'
+    const expected = process.env.VISUALS_REVIEW_TOKEN
     const t = String(formData.get('token') ?? '')
     const skus = formData.getAll('sku').map(String)
-    if (t && skus.length) await postVisualsAction(t, 'revoke', skus)
+    if (expected && safeEqual(t, expected) && skus.length) {
+      await postVisualsAction(t, 'revoke', skus)
+    }
     revalidatePath('/modelos')
   }
 

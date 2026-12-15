@@ -69,7 +69,9 @@ function candidateToBuild(
   }
 }
 
-export async function runLiveWizard(input: WizardInput): Promise<CuratedBuild[] | null> {
+export async function runLiveWizard(
+  input: WizardInput & { locked_components?: Record<string, number> },
+): Promise<CuratedBuild[] | null> {
   try {
     const data = await postJson<WizResponse>('/wizard/', {
       budget_brl: input.budget_brl,
@@ -77,6 +79,9 @@ export async function runLiveWizard(input: WizardInput): Promise<CuratedBuild[] 
       resolution: input.resolution,
       preset: 'high',
       priority: input.priority,
+      ...(input.locked_components && Object.keys(input.locked_components).length > 0
+        ? { locked_components: input.locked_components }
+        : {}),
     })
     if (!data) return null
     return (data.candidates ?? []).map((c, i) =>
@@ -439,12 +444,35 @@ export type VisualsReview = {
 }
 
 export async function getVisualsReview(token: string): Promise<VisualsReview | null> {
-  return getJson<VisualsReview>(`/visuals/review?token=${encodeURIComponent(token)}`)
+  try {
+    const r = await fetch(`${API}/visuals/review`, {
+      headers: { 'x-review-token': token },
+      cache: 'no-store',
+    })
+    if (!r.ok) return null
+    return (await r.json()) as VisualsReview
+  } catch {
+    return null
+  }
 }
 export async function postVisualsAction(
   token: string, action: 'approve' | 'revoke', skus: string[],
 ): Promise<{ action: string; affected: number } | null> {
-  return postJson(`/visuals/review?token=${encodeURIComponent(token)}`, { action, skus })
+  try {
+    const r = await fetch(`${API}/visuals/review`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-review-token': token,
+      },
+      body: JSON.stringify({ action, skus }),
+      cache: 'no-store',
+    })
+    if (!r.ok) return null
+    return (await r.json()) as { action: string; affected: number }
+  } catch {
+    return null
+  }
 }
 
 // ---------------------------------------------------------------------------

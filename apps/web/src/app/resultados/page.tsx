@@ -3,13 +3,26 @@ import { getMockRepository } from '@/lib/repositories'
 import { runLiveWizard, getLiveInterior } from '@/lib/live-server'
 import GabineteVivo from '@/components/interior/GabineteVivo'
 import BuildCard from '@/components/BuildCard'
+import BuildShareBar from '@/components/BuildShareBar'
+import PriceHistoryChart from '@/components/PriceHistoryChart'
 import type { CuratedBuild, GameSlug } from '@/lib/repositories/types'
 import { gameLabel, priorityLabel } from '@/lib/labels'
 
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
-  searchParams: Promise<{ budget?: string; games?: string; priority?: string; resolution?: string }>
+  searchParams: Promise<{ budget?: string; games?: string; priority?: string; resolution?: string; locked?: string }>
+}
+
+function parseLocked(s?: string): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!s) return out
+  for (const pair of s.split(',')) {
+    const [slot, rawId] = pair.split(':')
+    const id = Number(rawId)
+    if (slot && Number.isInteger(id) && id > 0) out[slot.trim()] = id
+  }
+  return out
 }
 
 function parseResolution(s?: string): '1080p' | '1440p' | '4k' {
@@ -36,6 +49,8 @@ export default async function ResultadosPage(props: PageProps) {
   const games = parseGames(searchParams.games)
   const resolution = parseResolution(searchParams.resolution)
   const priority = (searchParams.priority as 'fps' | 'budget' | 'quiet' | 'future_proof') || 'budget'
+  const lockedComponents = parseLocked(searchParams.locked)
+  const contactEmail = process.env.CONTACT_EMAIL?.trim() || undefined
 
   // Live engine first (real, budget-respecting, deduped, mode-ranked builds).
   // null => transport failure (fall back to mock); [] => honest "nothing fit".
@@ -45,6 +60,7 @@ export default async function ResultadosPage(props: PageProps) {
     priority,
     resolution,
     session_type: 'new',
+    locked_components: lockedComponents,
   })
   const live = liveResult !== null
   let builds: CuratedBuild[] = liveResult ?? []
@@ -116,6 +132,12 @@ export default async function ResultadosPage(props: PageProps) {
               {interiors[i] && (
                 <>
                   <GabineteVivo interior={interiors[i]!} products={{}} compact />
+                  <BuildShareBar
+                    components={b.components as unknown as Record<string, number>}
+                    contactEmail={contactEmail}
+                    label={b.title}
+                  />
+                  <PriceHistoryChart productId={b.components.gpu_id} />
                   {b.slug && (
                     <Link href={`/build/${b.slug}`}
                       style={{ fontSize: 11, color: 'var(--accent-2)', textAlign: 'center', padding: '2px 0' }}>

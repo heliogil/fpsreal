@@ -17,7 +17,7 @@ import json
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,10 +69,10 @@ def _airflow_score(intake_eff: float, exhaust: float, total_w: float,
 
 
 class InteriorRequest(BaseModel):
-    components: Dict[str, Optional[int]]
+    components: Dict[str, Optional[int]] = Field(..., max_length=16)
     # Simulação "e se eu puser uma ventoinha aqui?": ids de mounts livres do
     # gabinete. O MOTOR é um só — o cliente não recalcula nada, só pede.
-    what_if_fans: Optional[List[str]] = None
+    what_if_fans: Optional[List[str]] = Field(None, max_length=24)
 
 
 def _num(v) -> float:
@@ -93,6 +93,34 @@ def _zone_status(cfm: float, heat_w: float, need_ratio: float) -> str:
     if ratio < need_ratio:
         return "tight"
     return "ok"
+
+
+def compute_airflow_summary(
+    cpu_specs: dict, gpu_specs: dict, case_specs: dict
+) -> dict:
+    """Quick zone-graph airflow summary (score + zones) for compatibility checks."""
+    if not case_specs:
+        return {"score": 0, "zones": []}
+    cpu_w = _num(cpu_specs.get("tdp_w"))
+    gpu_w = _num(gpu_specs.get("tdp_w"))
+    total_w = cpu_w + gpu_w + PSU_OVERHEAD_W
+    intake = _num(case_specs.get("intake_cfm"))
+    exhaust = _num(case_specs.get("exhaust_cfm"))
+    if intake <= 0 and exhaust <= 0:
+        intake = exhaust = _num(case_specs.get("base_cfm"))
+    aclass = str(case_specs.get("airflow_class") or "").lower()
+    front_factor = 1.0 if aclass == "high" else (0.9 if aclass == "medium" else 0.8)
+    intake_eff = intake * front_factor
+    intake_useful = _useful_intake(intake_eff, exhaust)
+    effective = intake_useful + 0.5 * exhaust
+    score = _airflow_score(intake_eff, exhaust, total_w, 0.0, 0.0)
+    zones = [
+        {"zone": "intake_front", "type": "intake", "status": "ok" if intake > 0 else "dead_zone"},
+        {"zone": "cpu_zone", "type": "internal", "status": _zone_status(effective, cpu_w, 1.4)},
+        {"zone": "gpu_zone", "type": "internal", "status": _zone_status(intake_useful, gpu_w, 0.7)},
+        {"zone": "exhaust_rear", "type": "exhaust", "status": "ok" if exhaust > 0 else "dead_zone"},
+    ]
+    return {"score": score, "zones": zones}
 
 
 @router.post("/estimate", response_model=None)

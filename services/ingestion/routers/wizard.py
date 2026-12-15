@@ -72,6 +72,11 @@ class WizardRequest(BaseModel):
         pattern="^(budget|fps|quiet|future_proof)$",
         description="Ranking mode: budget | fps | quiet | future_proof.",
     )
+    locked_components: Optional[Dict[str, int]] = Field(
+        None,
+        max_length=16,
+        description="Peças já possuídas pelo usuário (slot -> product_id); contam como R$ 0 no orçamento restante.",
+    )
 
 
 class FpsFigure(BaseModel):
@@ -129,8 +134,32 @@ class WizardResponse(BaseModel):
 async def run_wizard(body: WizardRequest, db: AsyncSession = Depends(get_db)) -> WizardResponse:
     budget = Decimal(body.budget_brl)
     mode = body.priority
-    catalog = await _load_catalog(db)
-    cpus, gpus = catalog.get("cpu", []), catalog.get("gpu", [])
+    locked_by_slot: Dict[str, int] = {}
+    for k, pid in (body.locked_components or {}).items():
+        if pid and pid > 0:
+            slot = k[:-3] if k.endswith("_id") else k
+            if slot in _BUILD_SLOTS:
+                locked_by_slot[slot] = pid
+    locked_ids = set(locked_by_slot.values())
+
+    catalog = await _load_catalog(db, locked_ids=locked_ids)
+    # Peças já possuídas têm custo marginal R$ 0 no orçamento das peças novas
+    locked_parts: Dict[str, dict] = {}
+    if locked_by_slot:
+        by_pid = {
+            p["product_id"]: p
+            for items in catalog.values()
+            for p in items
+            if p["product_id"] in locked_ids
+        }
+        for slot, pid in locked_by_slot.items():
+            if pid in by_pid:
+                item = dict(by_pid[pid])
+                item["price"] = Decimal("0")
+                locked_parts[slot] = item
+
+    cpus = [locked_parts["cpu"]] if "cpu" in locked_parts else catalog.get("cpu", [])
+    gpus = [locked_parts["gpu"]] if "gpu" in locked_parts else catalog.get("gpu", [])
     if not cpus or not gpus:
         raise HTTPException(status_code=404, detail="Catalog has no priced CPUs/GPUs yet.")
 
@@ -163,7 +192,7 @@ async def run_wizard(body: WizardRequest, db: AsyncSession = Depends(get_db)) ->
         for gpu in gpus:
             if cpu["price"] + gpu["price"] > budget:
                 continue
-            built = _complete_build(cpu, gpu, catalog, mode, rules)
+            built = _complete_build(cpu, gpu, catalog, mode, rules, locked=locked_parts)
             if built is None:
                 continue
             parts, total = built
@@ -264,8 +293,12 @@ def _thermal_recommendation(
 # ---------------------------------------------------------------------------
 
 
-async def _load_catalog(db: AsyncSession) -> Dict[str, List[dict]]:
-    """All active, *priced* products by category, each sorted cheapest-first."""
+async def _load_catalog(
+    db: AsyncSession, *, locked_ids: Optional[set[int]] = None
+) -> Dict[str, List[dict]]:
+    """All active, *priced* products by category, each sorted cheapest-first.
+    Locked products (already owned by the user) are included even without offers.
+    """
     products = (
         await db.execute(select(Product).where(Product.is_active.is_(True)))
     ).scalars().all()
@@ -285,13 +318,14 @@ async def _load_catalog(db: AsyncSession) -> Dict[str, List[dict]]:
         if pid not in cheapest:
             cheapest[pid] = Decimal(price)
 
+    locked = locked_ids or set()
     catalog: Dict[str, List[dict]] = {}
     for p in products:
-        if p.id not in cheapest:
+        if p.id not in cheapest and p.id not in locked:
             continue
         catalog.setdefault(p.category, []).append({
             "product_id": p.id, "name": p.name, "sku": p.sku,
-            "price": cheapest[p.id], "specs": p.specs or {},
+            "price": cheapest.get(p.id, Decimal("0")), "specs": p.specs or {},
         })
     for items in catalog.values():
         items.sort(key=lambda x: x["price"])
@@ -313,7 +347,12 @@ def _fnum(specs: dict, key: str) -> float:
 
 
 def _complete_build(
-    cpu: dict, gpu: dict, catalog: Dict[str, List[dict]], mode: str, rules: list
+    cpu: dict,
+    gpu: dict,
+    catalog: Dict[str, List[dict]],
+    mode: str,
+    rules: list,
+    locked: Optional[Dict[str, dict]] = None,
 ) -> Optional[Tuple[dict, Decimal]]:
     """Cheapest compatible mobo/ram/psu/cooler/case/storage. Selection adapts to mode.
 
@@ -348,60 +387,64 @@ def _complete_build(
         trial[category] = Part(candidate["name"], candidate["specs"])
         return not evaluate(trial, rules)["errors"]
 
-    mobo = _cheapest_where(
+    locked = locked or {}
+
+    mobo = locked.get("motherboard") or _cheapest_where(
         catalog.get("motherboard", []),
         lambda m: m["specs"].get("socket") == socket and _compat_ok("motherboard", m),
     )
-    if not mobo:
+    if not mobo or not _compat_ok("motherboard", mobo):
         return None
     by_cat["motherboard"] = Part(mobo["name"], mobo["specs"])
 
     ram_type = mobo["specs"].get("ram_type")
     ram_min = FUTUREPROOF_MIN_RAM_GB if mode == "future_proof" else 0
-    ram = _cheapest_where(
+    ram = locked.get("ram") or _cheapest_where(
         catalog.get("ram", []),
         lambda r: r["specs"].get("type") == ram_type and _fnum(r["specs"], "capacity_gb") >= ram_min,
     )
-    if not ram:
+    if not ram or not _compat_ok("ram", ram):
         return None
     by_cat["ram"] = Part(ram["name"], ram["specs"])
 
     headroom = PSU_HEADROOM.get(mode, PSU_HEADROOM_DEFAULT)
     need_w = (cpu_tdp + gpu_tdp + PSU_OVERHEAD_W) * headroom
-    psu = _cheapest_where(
+    psu = locked.get("psu") or _cheapest_where(
         catalog.get("psu", []),
         lambda p: _fnum(p["specs"], "watts") >= need_w and _compat_ok("psu", p),
     )
-    if not psu:
+    if not psu or not _compat_ok("psu", psu):
         return None
     by_cat["psu"] = Part(psu["name"], psu["specs"])
 
     cool_mult = QUIET_COOLER_MULT if mode == "quiet" else 1.0
-    cooler = _cheapest_where(
+    cooler = locked.get("cooler") or _cheapest_where(
         catalog.get("cooler", []),
         lambda c: _fnum(c["specs"], "tdp_rating_w") >= cpu_tdp * cool_mult
         and (mode != "quiet" or c["specs"].get("cooler_type") != "stock")
         and _compat_ok("cooler", c),
     )
-    if not cooler:
+    if not cooler or not _compat_ok("cooler", cooler):
         return None
     by_cat["cooler"] = Part(cooler["name"], cooler["specs"])
     cooler_h = _fnum(cooler["specs"], "height_mm")
 
-    case = _cheapest_where(
+    case = locked.get("case") or _cheapest_where(
         catalog.get("case", []),
         lambda k: _fnum(k["specs"], "max_gpu_length_mm") >= gpu_len
         and _fnum(k["specs"], "max_cooler_height_mm") >= cooler_h
         and _compat_ok("case", k),
     )
-    if not case:
+    if not case or not _compat_ok("case", case):
         return None
     by_cat["case"] = Part(case["name"], case["specs"])
 
     storage_list = catalog.get("storage", [])
-    if not storage_list:
+    if "storage" in locked:
+        storage = locked["storage"]
+    elif not storage_list:
         return None
-    if mode == "future_proof":
+    elif mode == "future_proof":
         storage = _cheapest_where(
             storage_list, lambda s: _fnum(s["specs"], "capacity_gb") >= FUTUREPROOF_MIN_STORAGE_GB
         ) or storage_list[0]

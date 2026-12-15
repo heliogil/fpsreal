@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,12 +23,12 @@ router = APIRouter(tags=["tracking"])
 
 
 class ClickIn(BaseModel):
-    offer_id: int
-    build_id: Optional[int] = None
-    utm_source: Optional[str] = None
-    utm_medium: Optional[str] = None
-    utm_campaign: Optional[str] = None
-    referer: Optional[str] = None
+    offer_id: int = Field(..., gt=0)
+    build_id: Optional[int] = Field(None, gt=0)
+    utm_source: Optional[str] = Field(None, max_length=120)
+    utm_medium: Optional[str] = Field(None, max_length=120)
+    utm_campaign: Optional[str] = Field(None, max_length=120)
+    referer: Optional[str] = Field(None, max_length=512)
 
 
 @router.post("/click", response_model=None)

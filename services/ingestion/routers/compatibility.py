@@ -17,19 +17,20 @@ from __future__ import annotations
 from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from compat_core import Part, evaluate
 from deps import get_db
 from models import CompatibilityRule, Product
+from routers.interior import compute_airflow_summary
 
 router = APIRouter(tags=["compatibility"])
 
 
 class CheckRequest(BaseModel):
-    components: Dict[str, Optional[int]]
+    components: Dict[str, Optional[int]] = Field(..., max_length=16)
 
 
 def _category_from_key(key: str) -> str:
@@ -55,7 +56,11 @@ async def check_build(body: CheckRequest, db: AsyncSession = Depends(get_db)):
     ).scalars().all()
 
     result = evaluate(by_cat, rules)
-    # Airflow scoring is a later sprint → returned empty for now (honest: we
-    # don't claim an airflow verdict we haven't computed).
-    result["airflow"] = []
+    airflow = compute_airflow_summary(
+        by_cat["cpu"].specs if "cpu" in by_cat else {},
+        by_cat["gpu"].specs if "gpu" in by_cat else {},
+        by_cat["case"].specs if "case" in by_cat else {},
+    )
+    result["airflow"] = airflow["zones"]
+    result["airflow_score"] = airflow["score"]
     return result

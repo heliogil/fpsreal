@@ -15,7 +15,7 @@ import json
 import os
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,7 +55,7 @@ class ResolveAction(BaseModel):
 
 @router.get("/conflicts", response_model=ConflictList)
 async def list_conflicts(
-    token: Optional[str] = Query(default=None),
+    token: Optional[str] = Header(default=None, alias="X-Review-Token"),
     db: AsyncSession = Depends(get_db),
 ) -> ConflictList:
     _check_token(token)
@@ -116,7 +116,7 @@ def _validate_resolve_value(attribute: str, value: str) -> None:
 @router.post("/resolve")
 async def resolve_conflict(
     body: ResolveAction,
-    token: Optional[str] = Query(default=None),
+    token: Optional[str] = Header(default=None, alias="X-Review-Token"),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     _check_token(token)

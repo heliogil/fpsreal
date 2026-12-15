@@ -34,10 +34,13 @@ descritas), nunca **verdade** (descritor errado no ar). O que não passa cai no
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
+import socket
 from typing import Optional
+from urllib.parse import urlparse
 
 from .backends import VisionBackend, get_backend
 from .base import RawVisual
@@ -88,10 +91,32 @@ def _image_url(product: dict) -> Optional[str]:
     return None
 
 
+def _is_safe_public_url(url: str) -> bool:
+    """Reject non-HTTP(S) schemes and private/loopback/link-local targets (anti-SSRF)."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, None)
+    except OSError:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    return True
+
+
 def _fetch(url: str, timeout: float = 20.0) -> Optional[bytes]:
+    if not _is_safe_public_url(url):
+        log.warning("visuals: URL bloqueada por política anti-SSRF (%s)", url)
+        return None
     try:
         import httpx
-        r = httpx.get(url, timeout=timeout, follow_redirects=True)
+        r = httpx.get(url, timeout=timeout, follow_redirects=False)
         r.raise_for_status()
         data = r.content
     except Exception as e:                       # rede/404: não é erro fatal

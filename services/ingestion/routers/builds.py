@@ -82,7 +82,8 @@ async def list_builds(
     stmt = stmt.order_by(CuratedBuild.budget_tier, CuratedBuild.fps_per_brl.desc())
     result = await db.execute(stmt)
     builds = result.scalars().all()
-    return [_serialize(b, await _load_components(db, b)) for b in builds]
+    comp_map = await _load_components_batch(db, builds)
+    return [_serialize(b, comp_map.get(b.id, {})) for b in builds]
 
 
 @router.get("/{tier}/rei", response_model=BuildOut)
@@ -113,9 +114,8 @@ async def get_rei_of_tier(tier: str, db: AsyncSession = Depends(get_db)) -> Buil
     return _serialize(build, await _load_components(db, build))
 
 
-async def _load_components(db: AsyncSession, build: CuratedBuild) -> dict:
-    """Load the eight component references for a build into a dict."""
-    slot_attrs = {
+def _slot_attrs(build: CuratedBuild) -> dict[str, Optional[int]]:
+    return {
         "cpu": build.cpu_id,
         "gpu": build.gpu_id,
         "ram": build.ram_id,
@@ -125,16 +125,33 @@ async def _load_components(db: AsyncSession, build: CuratedBuild) -> dict:
         "case": build.case_id,
         "cooler": build.cooler_id,
     }
-    ids = [i for i in slot_attrs.values() if i is not None]
-    if not ids:
-        return {}
-    stmt = select(Product).where(Product.id.in_(ids))
-    result = await db.execute(stmt)
-    products = {p.id: p for p in result.scalars().all()}
-    out: dict = {}
-    for slot, pid in slot_attrs.items():
-        p = products.get(pid)
-        if p is None:
-            continue
-        out[slot] = {"id": p.id, "name": p.name, "category": p.category}
+
+
+async def _load_components_batch(
+    db: AsyncSession, builds: List[CuratedBuild]
+) -> dict[int, dict]:
+    """Load components for all builds in a single query."""
+    all_ids = {
+        pid
+        for b in builds
+        for pid in _slot_attrs(b).values()
+        if pid is not None
+    }
+    if not all_ids:
+        return {b.id: {} for b in builds}
+    stmt = select(Product).where(Product.id.in_(all_ids))
+    products = {p.id: p for p in (await db.execute(stmt)).scalars().all()}
+    out: dict[int, dict] = {}
+    for b in builds:
+        comps: dict = {}
+        for slot, pid in _slot_attrs(b).items():
+            p = products.get(pid)
+            if p is not None:
+                comps[slot] = {"id": p.id, "name": p.name, "category": p.category}
+        out[b.id] = comps
     return out
+
+
+async def _load_components(db: AsyncSession, build: CuratedBuild) -> dict:
+    """Load the eight component references for a build into a dict."""
+    return (await _load_components_batch(db, [build])).get(build.id, {})

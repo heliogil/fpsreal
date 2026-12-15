@@ -10,9 +10,15 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 
 log = logging.getLogger("pcb.ingestion")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+
+limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 
 
 def create_app() -> FastAPI:
@@ -21,15 +27,22 @@ def create_app() -> FastAPI:
     Returning a factory keeps things testable and makes the lifespan /
     middleware order explicit.
     """
+    is_dev = os.environ.get("ENV", "production").lower() in ("dev", "development", "local")
     app = FastAPI(
         title="Rei do FPS — Ingestion API",
         version="0.1.0",
+        docs_url="/docs" if is_dev else None,
+        redoc_url="/redoc" if is_dev else None,
+        openapi_url="/openapi.json" if is_dev else None,
         description=(
             "Internal API for ingestion, ranking, and wizard queries. "
             "All FPS figures are anchor+scale estimates; the API never "
             "claims they were measured on hardware."
         ),
     )
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_middleware(SlowAPIMiddleware)
 
     # CORS. In production the web app calls the API same-origin through nginx
     # (/api/), so cross-origin requests only happen in local dev or from tools.
@@ -58,7 +71,7 @@ def create_app() -> FastAPI:
     # Routers — imported here so module-level errors surface as ImportError
     # during app construction rather than at first request.
     from routers import (
-        builds, compatibility, fps, go, health, interior, melhor, offers, products,
+        alerts, builds, compatibility, fps, go, health, interior, melhor, offers, products,
         specs, track, upgrade, visuals, vs, wizard,
     )
 
@@ -77,14 +90,17 @@ def create_app() -> FastAPI:
     app.include_router(vs.router, prefix="/vs", tags=["vs"])
     app.include_router(visuals.router, prefix="/visuals", tags=["visuals"])
     app.include_router(specs.router, prefix="/specs", tags=["specs"])
+    app.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
 
     @app.get("/", tags=["meta"])
     async def root() -> dict:
-        return {
+        payload = {
             "service": "Rei do FPS — Ingestion API",
             "version": "0.1.0",
-            "docs": "/docs",
         }
+        if is_dev:
+            payload["docs"] = "/docs"
+        return payload
 
     return app
 

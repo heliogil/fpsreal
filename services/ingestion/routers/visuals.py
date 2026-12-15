@@ -16,7 +16,7 @@ import json
 import os
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +63,7 @@ class ReviewAction(BaseModel):
 
 @router.get("/review", response_model=ReviewList)
 async def list_review(
-    token: Optional[str] = Query(default=None),
+    token: Optional[str] = Header(default=None, alias="X-Review-Token"),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewList:
     _check_token(token)
@@ -104,7 +104,7 @@ async def list_review(
 @router.post("/review")
 async def act_review(
     body: ReviewAction,
-    token: Optional[str] = Query(default=None),
+    token: Optional[str] = Header(default=None, alias="X-Review-Token"),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     _check_token(token)

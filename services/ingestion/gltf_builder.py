@@ -55,7 +55,7 @@ def _color(name: str) -> List[float]:
 
 # ── primitivas: cubo e cilindro, ambos UNITÁRIOS e CENTRADOS na origem ──────
 # Centrados torna cada nó trivial: translation = centro, scale = tamanho.
-def _cube() -> Tuple[List[float], List[float], List[int]]:
+def _cube() -> Tuple[List[float], List[float], List[float], List[int]]:
     faces = [
         ((1, 0, 0), [(.5, -.5, -.5), (.5, .5, -.5), (.5, .5, .5), (.5, -.5, .5)]),
         ((-1, 0, 0), [(-.5, -.5, .5), (-.5, .5, .5), (-.5, .5, -.5), (-.5, -.5, -.5)]),
@@ -64,16 +64,19 @@ def _cube() -> Tuple[List[float], List[float], List[int]]:
         ((0, 0, 1), [(-.5, -.5, .5), (.5, -.5, .5), (.5, .5, .5), (-.5, .5, .5)]),
         ((0, 0, -1), [(.5, -.5, -.5), (-.5, -.5, -.5), (-.5, .5, -.5), (.5, .5, -.5)]),
     ]
+    quad_uv = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
     pos: List[float] = []
     nrm: List[float] = []
+    uvs: List[float] = []
     idx: List[int] = []
     for f, (n, quad) in enumerate(faces):
-        for v in quad:
+        for v, uv in zip(quad, quad_uv):
             pos.extend(v)
             nrm.extend(n)
+            uvs.extend(uv)
         b = f * 4
         idx.extend([b, b + 1, b + 2, b, b + 2, b + 3])
-    return pos, nrm, idx
+    return pos, nrm, uvs, idx
 
 
 def _cylinder(seg: int = 16) -> Tuple[List[float], List[float], List[int]]:
@@ -229,8 +232,11 @@ def build_gltf(est: dict) -> dict:
 
     S = 0.001  # mm → m
     buf = _Buf()
-    cp, cn, ci = _cube()
-    cube_p, cube_n, cube_i = buf.add_f32(cp, 3, True), buf.add_f32(cn, 3, False), buf.add_u16(ci)
+    cp, cn, cuv, ci = _cube()
+    cube_p = buf.add_f32(cp, 3, True)
+    cube_n = buf.add_f32(cn, 3, False)
+    cube_uv = buf.add_f32(cuv, 2, False)
+    cube_i = buf.add_u16(ci)
     yp, yn, yi = _cylinder()
     cyl_p, cyl_n, cyl_i = buf.add_f32(yp, 3, True), buf.add_f32(yn, 3, False), buf.add_u16(yi)
     rp, rn, ri = _ring()
@@ -271,16 +277,37 @@ def build_gltf(est: dict) -> dict:
             "extras": {"fonte": fonte},
         })
 
+    images: List[dict] = []
+    textures: List[dict] = []
+    samplers: List[dict] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
+
+    def _tex_mat_for(part_key: str, uri: str) -> int:
+        img_idx = len(images)
+        images.append({"uri": uri})
+        tex_idx = len(textures)
+        textures.append({"sampler": 0, "source": img_idx})
+        mat_idx = len(materials)
+        materials.append({
+            "name": f"tex-{part_key}",
+            "pbrMetallicRoughness": {
+                "baseColorTexture": {"index": tex_idx},
+                "metallicFactor": 0.1,
+                "roughnessFactor": 0.65,
+            },
+        })
+        return mat_idx
+
     _mesh_cache: Dict[str, int] = {}
 
-    def _mesh_for(mat: str) -> int:
+    def _mesh_for(mat: str, mat_idx: Optional[int] = None) -> int:
         """Um mesh (cubo) por material — glTF põe o material na primitiva."""
-        if mat not in _mesh_cache:
-            meshes.append({"name": f"cubo-{mat}", "primitives": [
-                {"attributes": {"POSITION": cube_p, "NORMAL": cube_n},
-                 "indices": cube_i, "material": MAT[mat]}]})
-            _mesh_cache[mat] = len(meshes) - 1
-        return _mesh_cache[mat]
+        key = f"{mat}:{mat_idx}" if mat_idx is not None else mat
+        if key not in _mesh_cache:
+            meshes.append({"name": f"cubo-{key}", "primitives": [
+                {"attributes": {"POSITION": cube_p, "NORMAL": cube_n, "TEXCOORD_0": cube_uv},
+                 "indices": cube_i, "material": MAT[mat] if mat_idx is None else mat_idx}]})
+            _mesh_cache[key] = len(meshes) - 1
+        return _mesh_cache[key]
 
     _cyl_cache: Dict[str, int] = {}
 
@@ -434,12 +461,22 @@ def build_gltf(est: dict) -> dict:
         zt = min(zt, W - 6.0)
         mat = {"motherboard": "board", "psu": "panel", "ram": "panel",
                "aio_radiator": "panel", "aio_fans": "line"}.get(part, "panel")
-        box(part, px + pw / 2, py + ph / 2, 4.0 + zt / 2, pw, ph, zt, mat, fz)
+        tex_uri = (visuals.get(part) or {}).get("texture_uri")
+        if isinstance(tex_uri, str) and tex_uri.startswith("data:image/"):
+            mat_idx = _tex_mat_for(part, tex_uri)
+            _root({
+                "name": part, "mesh": _mesh_for(mat, mat_idx=mat_idx),
+                "translation": [round((px + pw / 2) * S, 6), round((py + ph / 2) * S, 6), round((4.0 + zt / 2) * S, 6)],
+                "scale": [round(pw * S, 6), round(ph * S, 6), round(zt * S, 6)],
+                "extras": {"fonte": fz, "textured": True},
+            })
+        else:
+            box(part, px + pw / 2, py + ph / 2, 4.0 + zt / 2, pw, ph, zt, mat, fz)
 
     buf._pad()
     b64 = base64.b64encode(bytes(buf.blob)).decode("ascii")
 
-    return {
+    out: Dict[str, Any] = {
         "asset": {
             "version": "2.0",
             "generator": "Rei do FPS — motor de geometria paramétrica",
@@ -464,3 +501,8 @@ def build_gltf(est: dict) -> dict:
         "buffers": [{"byteLength": len(buf.blob),
                      "uri": "data:application/octet-stream;base64," + b64}],
     }
+    if images:
+        out["images"] = images
+        out["textures"] = textures
+        out["samplers"] = samplers
+    return out

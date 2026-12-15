@@ -58,6 +58,31 @@ export default function WizardOrchestrator() {
   const [resolution, setResolution] = useState<ResolutionKey>('1080p')
   const [games, setGames] = useState<GameSlug[]>([])
   const [priority, setPriority] = useState<'fps' | 'budget' | 'quiet' | 'future_proof'>('budget')
+  const [showOwned, setShowOwned] = useState(false)
+  const [ownedOpts, setOwnedOpts] = useState<Record<string, Array<{ id: number; name: string }>>>({})
+  const [locked, setLocked] = useState<Record<string, number>>({})
+
+  async function toggleOwnedPanel() {
+    const nextOpen = !showOwned
+    setShowOwned(nextOpen)
+    if (nextOpen && Object.keys(ownedOpts).length === 0) {
+      const apiBase = process.env.NEXT_PUBLIC_API_BASE || '/api'
+      const cats = ['cpu', 'gpu', 'psu', 'case'] as const
+      const entries = await Promise.all(
+        cats.map(async (cat) => {
+          try {
+            const r = await fetch(`${apiBase}/products/?category=${cat}&limit=50`)
+            if (!r.ok) return [cat, []] as const
+            const rows = (await r.json()) as Array<{ id: number; name: string }>
+            return [cat, rows] as const
+          } catch {
+            return [cat, []] as const
+          }
+        }),
+      )
+      setOwnedOpts(Object.fromEntries(entries))
+    }
+  }
 
   const toggleGame = (slug: GameSlug) => {
     setGames((prev) =>
@@ -86,6 +111,10 @@ export default function WizardOrchestrator() {
         games: games.join(','),
         priority,
       })
+      const lockedEntries = Object.entries(locked)
+        .filter(([, id]) => id > 0)
+        .map(([slot, id]) => `${slot}:${id}`)
+      if (lockedEntries.length > 0) params.set('locked', lockedEntries.join(','))
       router.push(`/resultados?${params.toString()}`)
     }
   }
@@ -199,6 +228,46 @@ export default function WizardOrchestrator() {
             <p className="text-xs text-secondary mt-2">
               Muda muito o R$/FPS: 1440p e 4K exigem bem mais GPU.
             </p>
+          </div>
+
+          <div className="mt-5 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              onClick={toggleOwnedPanel}
+              className="text-xs underline"
+              style={{ color: 'var(--accent-gold)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}
+            >
+              {showOwned ? 'Ocultar peças que já tenho' : '+ Já tenho algumas peças (aproveitar no orçamento)'}
+            </button>
+
+            {showOwned && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                {(['cpu', 'gpu', 'psu', 'case'] as const).map((slot) => (
+                  <label key={slot} className="text-xs text-secondary block">
+                    <span className="uppercase">{slot}</span>
+                    <select
+                      value={locked[slot] ?? ''}
+                      onChange={(e) => {
+                        const v = Number(e.target.value)
+                        setLocked((prev) => {
+                          const next = { ...prev }
+                          if (v > 0) next[slot] = v
+                          else delete next[slot]
+                          return next
+                        })
+                      }}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded text-xs"
+                      style={{ background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)' }}
+                    >
+                      <option value="">Escolher automaticamente</option>
+                      {(ownedOpts[slot] ?? []).map((item) => (
+                        <option key={item.id} value={item.id}>{item.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -56,11 +57,12 @@ async def affiliate_redirect(
         raise HTTPException(status_code=404, detail=f"Offer {offer_id} not found")
 
     target = offer.affiliate_url or offer.url
-    if not target:
-        # If we somehow have no URL, fail loudly rather than 404 silently.
+    parsed = urlparse(target or "")
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        # If we somehow have no valid HTTP(S) URL, fail loudly rather than redirect unsafely.
         raise HTTPException(
             status_code=409,
-            detail=f"Offer {offer_id} has no URL to redirect to",
+            detail=f"Offer {offer_id} has no valid URL to redirect to",
         )
 
     click = AffiliateClick(

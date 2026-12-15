@@ -161,7 +161,8 @@ export default function Viewer3D({
   } | null>(null)
   const [state, setState] = useState<'loading' | 'ok' | 'fail' | 'nogl'>('loading')
   const [picked, setPicked] = useState<string | null>(null)
-  const [showFlow, setShowFlow] = useState(true)
+  const [showFlow, setShowFlow] = useState(false)
+  const [showMeasures, setShowMeasures] = useState(false)
   // Toque (celular/tablet): `touch-action: pan-y` — deslizar para cima/baixo
   // rola a página (o navegador fica com o gesto), deslizar para o lado gira o
   // gabinete e a pinça aproxima. Sem botão de "ativar": a cena não prende a
@@ -644,7 +645,7 @@ export default function Viewer3D({
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{placeholder}</div>
         )}
         <div ref={wrapRef} style={{ position: 'absolute', inset: 0, opacity: ready ? 1 : 0, transition: 'opacity .35s ease' }} />
-        <div ref={labelsRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', opacity: ready && !minimal ? 1 : 0 }} />
+        <div ref={labelsRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', opacity: ready && !minimal && showMeasures ? 1 : 0 }} />
         {!ready && !placeholder && state === 'loading' && (
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--dim)', pointerEvents: 'none' }}>
             montando o 3D…
@@ -667,6 +668,10 @@ export default function Viewer3D({
             <button type="button" style={btn} onClick={() => api.current?.view('lado')} aria-label="Ver de lado">lado</button>
             <button type="button" style={btn} onClick={() => api.current?.view('frente')} aria-label="Ver de frente">frente</button>
             <button type="button" style={btn} onClick={() => api.current?.view('cima')} aria-label="Ver de cima">cima</button>
+            <button type="button" style={{ ...btn, color: showMeasures ? 'var(--accent)' : 'var(--dim)' }}
+              aria-pressed={showMeasures} onClick={() => setShowMeasures((v) => !v)}>
+              medidas
+            </button>
             {interior?.geometry?.flow_field && (
               <button type="button" style={{ ...btn, color: showFlow ? 'var(--fresh)' : 'var(--dim)' }}
                 aria-pressed={showFlow} onClick={() => setShowFlow((v) => !v)} data-umami-event="viewer-3d-fluxo">
