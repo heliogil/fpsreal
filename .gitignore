@@ -64,3 +64,4 @@ backups/
 *.sqlite
 *.sqlite3
 media-bank/
+media-kit/
