@@ -3,7 +3,10 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { notFound } from 'next/navigation'
 import AdminDashboard, {
+  type AdminAlertRow,
+  type AdminAnomaly,
   type AdminClip,
+  type AdminOfferRow,
   type AdminOverview,
   type RadarRow,
 } from '@/components/AdminDashboard'
@@ -21,6 +24,12 @@ function safeEq(a: string, b: string): boolean {
   const ba = Buffer.from(a)
   const bb = Buffer.from(b)
   return ba.length === bb.length && timingSafeEqual(ba, bb)
+}
+
+async function isAuthed(expected: string): Promise<boolean> {
+  const c = await cookies()
+  const sig = c.get(COOKIE_NAME)?.value ?? ''
+  return !!sig && safeEq(sig, signSession(expected))
 }
 
 async function adminFetch<T>(path: string, secret: string, init?: RequestInit): Promise<T | null> {
@@ -44,9 +53,7 @@ export default async function AdminPage() {
   const secret = process.env.ADMIN_TOKEN?.trim()
   if (!secret) notFound()
 
-  const jar = await cookies()
-  const sig = jar.get(COOKIE_NAME)?.value ?? ''
-  const authed = !!sig && safeEq(sig, signSession(secret))
+  const authed = await isAuthed(secret)
 
   async function loginAdmin(formData: FormData) {
     'use server'
@@ -74,9 +81,7 @@ export default async function AdminPage() {
   async function moderateClip(formData: FormData) {
     'use server'
     const expected = process.env.ADMIN_TOKEN?.trim()
-    const c = await cookies()
-    const cookieSig = c.get(COOKIE_NAME)?.value ?? ''
-    if (!expected || !safeEq(cookieSig, signSession(expected))) return
+    if (!expected || !(await isAuthed(expected))) return
     const id = Number(formData.get('id'))
     const action = String(formData.get('action'))
     if (id > 0 && (action === 'approve' || action === 'reject')) {
@@ -85,13 +90,30 @@ export default async function AdminPage() {
     revalidatePath('/admin')
   }
 
+  async function toggleOffer(formData: FormData) {
+    'use server'
+    const expected = process.env.ADMIN_TOKEN?.trim()
+    if (!expected || !(await isAuthed(expected))) return
+    const offerId = Number(formData.get('offer_id'))
+    if (offerId > 0) {
+      await adminFetch(`/admin/offers/${offerId}/toggle`, expected, { method: 'POST' })
+    }
+    revalidatePath('/admin')
+  }
+
   async function triggerSync() {
     'use server'
     const expected = process.env.ADMIN_TOKEN?.trim()
-    const c = await cookies()
-    const cookieSig = c.get(COOKIE_NAME)?.value ?? ''
-    if (!expected || !safeEq(cookieSig, signSession(expected))) return
+    if (!expected || !(await isAuthed(expected))) return
     await adminFetch('/admin/sync-prices', expected, { method: 'POST' })
+    revalidatePath('/admin')
+  }
+
+  async function testEmail() {
+    'use server'
+    const expected = process.env.ADMIN_TOKEN?.trim()
+    if (!expected || !(await isAuthed(expected))) return
+    await adminFetch('/admin/test-email', expected, { method: 'POST' })
     revalidatePath('/admin')
   }
 
@@ -120,10 +142,13 @@ export default async function AdminPage() {
     )
   }
 
-  const [overview, clips, radarResp] = await Promise.all([
+  const [overview, offersResp, clips, radarResp, anomalies, alerts] = await Promise.all([
     adminFetch<AdminOverview>('/admin/overview', secret),
+    adminFetch<{ total_products: number; covered_real: number; rows: AdminOfferRow[] }>('/admin/offers', secret),
     adminFetch<AdminClip[]>('/admin/clips?status=pending', secret),
     adminFetch<{ items: RadarRow[] }>('/admin/radar?days=7', secret),
+    adminFetch<AdminAnomaly[]>('/admin/anomalies', secret),
+    adminFetch<AdminAlertRow[]>('/admin/alerts', secret),
   ])
 
   const safeOverview: AdminOverview = overview ?? {
@@ -144,10 +169,17 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       overview={safeOverview}
+      offers={offersResp?.rows ?? []}
+      offersCoveredReal={offersResp?.covered_real ?? 0}
+      offersTotalProducts={offersResp?.total_products ?? 0}
       clips={clips ?? []}
       radar={radarResp?.items ?? []}
+      anomalies={anomalies ?? []}
+      alerts={alerts ?? []}
       onModerateClip={moderateClip}
+      onToggleOffer={toggleOffer}
       onSyncPrices={triggerSync}
+      onTestEmail={testEmail}
       onLogout={logoutAdmin}
     />
   )

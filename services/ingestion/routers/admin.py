@@ -242,3 +242,174 @@ async def admin_sync_prices(_: None = Depends(_require_admin)) -> dict:
     from seed.sync_prices import run as run_sync
     rc = run_sync()
     return {"ok": rc == 0}
+
+
+@router.get("/offers")
+async def admin_offers(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    if not await _table_exists(db, "products"):
+        return {"total_products": 0, "covered_real": 0, "rows": []}
+    rows = (
+        await db.execute(
+            text(
+                "SELECT p.id AS product_id, p.sku, p.name, p.category, "
+                "o.id AS offer_id, o.price_brl, o.is_available, o.url, "
+                "m.slug AS merchant_slug, m.name AS merchant_name "
+                "FROM products p "
+                "LEFT JOIN variants v ON v.product_id = p.id "
+                "LEFT JOIN offers o ON o.variant_id = v.id "
+                "LEFT JOIN merchants m ON m.id = o.merchant_id "
+                "WHERE p.is_active "
+                "ORDER BY (m.slug = 'amostra') ASC, p.category, p.name, o.price_brl ASC NULLS LAST "
+                "LIMIT 150"
+            )
+        )
+    ).mappings().all()
+    covered_real = len({r["product_id"] for r in rows if r["offer_id"] and r["merchant_slug"] != "amostra" and r["is_available"]})
+    total_products = len({r["product_id"] for r in rows})
+    return {
+        "total_products": total_products,
+        "covered_real": covered_real,
+        "rows": [
+            {
+                "product_id": r["product_id"],
+                "sku": r["sku"],
+                "name": r["name"],
+                "category": r["category"],
+                "offer_id": r["offer_id"],
+                "price_brl": float(r["price_brl"]) if r["price_brl"] is not None else None,
+                "is_available": bool(r["is_available"]) if r["offer_id"] else False,
+                "url": r["url"],
+                "merchant_slug": r["merchant_slug"],
+                "merchant_name": r["merchant_name"],
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post("/offers/{offer_id}/toggle")
+async def admin_toggle_offer(
+    offer_id: int,
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    res = await db.execute(
+        text("UPDATE offers SET is_available = NOT is_available WHERE id = :oid RETURNING is_available"),
+        {"oid": offer_id},
+    )
+    row = res.first()
+    await db.commit()
+    if row is None:
+        raise HTTPException(status_code=404, detail="offer not found")
+    return {"offer_id": offer_id, "is_available": bool(row[0])}
+
+
+@router.get("/anomalies")
+async def admin_anomalies(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    """Top GPUs by FPS per R$ 1.000 (1080p high, ref CPU) — ready for video hooks."""
+    if not await _table_exists(db, "fps_estimates"):
+        return []
+    rows = (
+        await db.execute(
+            text(
+                "WITH ref_cpu AS (SELECT id FROM products WHERE sku = 'cpu-r7-9800x3d' LIMIT 1), "
+                "best_price AS ("
+                "  SELECT v.product_id, MIN(o.price_brl) AS price_brl, MIN(m.slug) AS merchant "
+                "  FROM offers o JOIN variants v ON v.id = o.variant_id "
+                "  JOIN merchants m ON m.id = o.merchant_id "
+                "  WHERE o.is_available AND o.price_brl > 0 GROUP BY v.product_id"
+                ") "
+                "SELECT p.sku, p.name, bp.price_brl, bp.merchant, "
+                "ROUND(AVG(f.fps_estimate)::numeric, 1) AS avg_fps "
+                "FROM products p "
+                "JOIN best_price bp ON bp.product_id = p.id "
+                "JOIN fps_estimates f ON f.gpu_id = p.id "
+                "JOIN ref_cpu rc ON f.cpu_id = rc.id "
+                "WHERE p.category = 'gpu' AND f.resolution = '1080p' AND f.preset = 'high' "
+                "GROUP BY p.sku, p.name, bp.price_brl, bp.merchant "
+                "ORDER BY (AVG(f.fps_estimate) / bp.price_brl) DESC LIMIT 10"
+            )
+        )
+    ).mappings().all()
+    out = []
+    for r in rows:
+        price = float(r["price_brl"])
+        fps = float(r["avg_fps"])
+        fps_1k = round((fps / price) * 1000.0, 1) if price > 0 else 0.0
+        out.append({
+            "sku": r["sku"],
+            "name": r["name"],
+            "price_brl": price,
+            "merchant": r["merchant"],
+            "avg_fps": fps,
+            "fps_per_1k": fps_1k,
+            "briefing": (
+                f"Hook (0-3s): {r['name']} entrega {fps:.0f} FPS médios por R$ {price:,.0f} "
+                f"({fps_1k} FPS/R$1k) — confira se cabe no seu gabinete em reidofps.com.br/pecas"
+            ),
+        })
+    return out
+
+
+def _mask_email(email: str) -> str:
+    if "@" not in email:
+        return "***"
+    local, dom = email.split("@", 1)
+    return (local[:2] + "***@" + dom) if len(local) > 2 else ("***@" + dom)
+
+
+@router.get("/alerts")
+async def admin_alerts(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    if not await _table_exists(db, "price_alerts"):
+        return []
+    rows = (
+        await db.execute(
+            text(
+                "SELECT a.id, a.email, a.product_id, p.name AS product_name, "
+                "a.target_price_brl, a.build_query, a.created_at "
+                "FROM price_alerts a LEFT JOIN products p ON p.id = a.product_id "
+                "WHERE a.is_active ORDER BY a.created_at DESC LIMIT 50"
+            )
+        )
+    ).mappings().all()
+    return [
+        {
+            "id": r["id"],
+            "email_masked": _mask_email(r["email"]),
+            "product_name": r["product_name"] or r["build_query"] or f"#{r['product_id']}",
+            "target_price_brl": float(r["target_price_brl"]) if r["target_price_brl"] else None,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/test-email")
+async def admin_test_email(_: None = Depends(_require_admin)) -> dict:
+    key = os.environ.get("BREVO_API_KEY", "").strip()
+    to_email = os.environ.get("CONTACT_EMAIL", "").strip()
+    if not key or not to_email:
+        raise HTTPException(status_code=400, detail="BREVO_API_KEY ou CONTACT_EMAIL não configurados")
+    r = httpx.post(
+        "https://api.brevo.com/v3/smtp/email",
+        headers={"api-key": key, "content-type": "application/json"},
+        json={
+            "sender": {"name": "Rei do FPS", "email": to_email},
+            "to": [{"email": to_email}],
+            "subject": "[Rei do FPS] Teste de disparo Brevo pelo /admin",
+            "textContent": "Disparo de teste validado com sucesso a partir do painel /admin.",
+        },
+        timeout=10.0,
+    )
+    if r.status_code >= 300:
+        raise HTTPException(status_code=502, detail=f"Brevo HTTP {r.status_code}")
+    return {"ok": True, "to": to_email}
