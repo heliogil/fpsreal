@@ -56,10 +56,11 @@ auth.json
 CLAUDE.local.md
 .mcp.json
 
-# ---- Dumps e backups de dados ----
+# ---- Dumps, backups e banco local de mídia ----
 *.sql.gz
 *.dump
 *.bak
 backups/
 *.sqlite
 *.sqlite3
+media-bank/
