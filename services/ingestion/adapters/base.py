@@ -26,6 +26,7 @@ class RawOffer:
     external_id: str | None = None
     in_stock: bool = True
     affiliate_url: str | None = None
+    image_url: str | None = None
 
 
 @runtime_checkable
