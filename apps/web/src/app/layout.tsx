@@ -94,6 +94,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <a href="/privacidade" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacidade</a>
                 {' · '}
                 <a href="/termos" style={{ color: 'inherit', textDecoration: 'underline' }}>Termos de uso</a>
+                {' · '}
+                <a href="/enviar-clipe" style={{ color: 'inherit', textDecoration: 'underline' }}>Enviar clipe da build</a>
                 {ads && <>{' · '}<ConsentLink /></>}
               </div>
             </div>
