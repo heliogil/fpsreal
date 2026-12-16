@@ -8,6 +8,7 @@ import AdminDashboard, {
   type AdminClip,
   type AdminOfferRow,
   type AdminOverview,
+  type AdminSocialPost,
   type RadarRow,
 } from '@/components/AdminDashboard'
 
@@ -119,6 +120,27 @@ export default async function AdminPage() {
     return Boolean(res?.ok)
   }
 
+  async function seedLote01(): Promise<boolean> {
+    'use server'
+    const expected = process.env.ADMIN_TOKEN?.trim()
+    if (!expected || !(await isAuthed(expected))) return false
+    const res = await adminFetch<{ ok: boolean }>('/admin/social/seed-lote-01', expected, { method: 'POST' })
+    revalidatePath('/admin')
+    return Boolean(res?.ok)
+  }
+
+  async function moderateSocial(formData: FormData) {
+    'use server'
+    const expected = process.env.ADMIN_TOKEN?.trim()
+    if (!expected || !(await isAuthed(expected))) return
+    const id = Number(formData.get('id'))
+    const action = String(formData.get('action'))
+    if (id > 0 && (action === 'approve' || action === 'reject' || action === 'rework')) {
+      await adminFetch(`/admin/social/${id}/${action}`, expected, { method: 'POST' })
+    }
+    revalidatePath('/admin')
+  }
+
   if (!authed) {
     return (
       <main className="max-w-sm mx-auto py-16 px-4">
@@ -144,13 +166,14 @@ export default async function AdminPage() {
     )
   }
 
-  const [overview, offersResp, clips, radarResp, anomalies, alerts] = await Promise.all([
+  const [overview, offersResp, clips, radarResp, anomalies, alerts, socialPosts] = await Promise.all([
     adminFetch<AdminOverview>('/admin/overview', secret),
     adminFetch<{ total_products: number; covered_real: number; rows: AdminOfferRow[] }>('/admin/offers', secret),
     adminFetch<AdminClip[]>('/admin/clips?status=pending', secret),
     adminFetch<{ items: RadarRow[] }>('/admin/radar?days=7', secret),
     adminFetch<AdminAnomaly[]>('/admin/anomalies', secret),
     adminFetch<AdminAlertRow[]>('/admin/alerts', secret),
+    adminFetch<AdminSocialPost[]>('/admin/social', secret),
   ])
 
   const safeOverview: AdminOverview = overview ?? {
@@ -178,8 +201,11 @@ export default async function AdminPage() {
       radar={radarResp?.items ?? []}
       anomalies={anomalies ?? []}
       alerts={alerts ?? []}
+      socialPosts={socialPosts ?? []}
       onModerateClip={moderateClip}
       onToggleOffer={toggleOffer}
+      onSeedLote01={seedLote01}
+      onModerateSocial={moderateSocial}
       onSyncPrices={triggerSync}
       onTestEmail={testEmail}
       onLogout={logoutAdmin}

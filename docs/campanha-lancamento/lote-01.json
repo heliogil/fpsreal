@@ -1,0 +1,68 @@
+[
+  {
+    "id": "L01-01",
+    "title": "Pare de comprar GPU que não cabe no gabinete",
+    "format": "9:16",
+    "duration_s": 18,
+    "hook_0_3s": "Essa placa de vídeo de 320mm NÃO fecha a tampa do gabinete.",
+    "script_pt_br": "Essa placa de vídeo de 320mm NÃO fecha a tampa do gabinete. Muita gente compra a GPU pelo preço e descobre em casa que falta espaço pro radiador ou pra tampa lateral. No Rei do FPS você vê o gabinete em 3D com as folgas exatas em milímetros antes de passar o cartão. Testa grátis em reidofps.com.br/wizard.",
+    "visual_source": "Viewer3D gravado (folga GPU -4mm vs +35mm)",
+    "cta_url": "https://reidofps.com.br/wizard",
+    "platforms": ["youtube", "tiktok", "facebook"]
+  },
+  {
+    "id": "L01-02",
+    "title": "3 fans na frente com vidro fechado = armadilha de calor",
+    "format": "9:16",
+    "duration_s": 19,
+    "hook_0_3s": "Três ventoinhas na frente com vidro fechado não salvam sua GPU.",
+    "script_pt_br": "Três ventoinhas na frente com vidro fechado não salvam sua GPU. Sem exaustão certa e com frontal restrito, o ar quente fica preso circulando em cima da placa. No nosso simulador você liga e desliga cada ventoinha do gabinete e vê a zona da GPU na hora. Link na bio pra testar o seu.",
+    "visual_source": "Viewer3D com modo 'ar' ativado (intake vs gpu_zone)",
+    "cta_url": "https://reidofps.com.br/wizard",
+    "platforms": ["youtube", "tiktok", "facebook"]
+  },
+  {
+    "id": "L01-03",
+    "title": "O gargalo invisível em 1080p",
+    "format": "9:16",
+    "duration_s": 18,
+    "hook_0_3s": "Colocar placa forte num processador antigo pode empatar em 1080p.",
+    "script_pt_br": "Colocar placa forte num processador antigo pode empatar em 1080p. Em jogos competitivos como CS2 e Valorant, o limite vira o processador e você paga caro numa GPU que sobra parada. Em reidofps.com.br/pecas você troca o seu processador na tabela e vê a estimativa real de FPS na hora.",
+    "visual_source": "Tela /pecas alternando CPU no seletor + B-roll CC0",
+    "cta_url": "https://reidofps.com.br/pecas",
+    "platforms": ["youtube", "tiktok", "facebook"]
+  },
+  {
+    "id": "L01-04",
+    "title": "Tenho Ryzen 5 5600: qual GPU dá mais ganho real?",
+    "format": "9:16",
+    "duration_s": 17,
+    "hook_0_3s": "Se você já tem um Ryzen 5 5600, não precisa trocar o PC inteiro.",
+    "script_pt_br": "Se você já tem um Ryzen 5 5600, não precisa trocar o PC inteiro. O segredo é achar a placa que entrega mais FPS extra por real sem estourar sua fonte. Entra em reidofps.com.br/meu-pc, coloca sua placa atual e vê o ranking de upgrade na hora.",
+    "visual_source": "Tela /meu-pc + /wizard com 'Já tenho peças'",
+    "cta_url": "https://reidofps.com.br/meu-pc",
+    "platforms": ["youtube", "tiktok", "facebook"]
+  },
+  {
+    "id": "L01-05",
+    "title": "Por que nunca mostramos 'FPS exato garantido'",
+    "format": "9:16",
+    "duration_s": 19,
+    "hook_0_3s": "Quem promete FPS exato igual pra todo mundo tá chutando número.",
+    "script_pt_br": "Quem promete FPS exato igual pra todo mundo tá chutando número. Driver, mapa, temperatura e memória mudam o resultado. Por isso no Rei do FPS toda estimativa vem calibrada por bancada única e com banda de confiança transparente. Quer enviar um clipe do seu PC pra aparecer aqui? Link em /enviar-clipe.",
+    "visual_source": "Tela /como-medimos + /enviar-clipe",
+    "cta_url": "https://reidofps.com.br/enviar-clipe",
+    "platforms": ["youtube", "tiktok", "facebook", "telegram"]
+  },
+  {
+    "id": "L01-06",
+    "title": "Duelo técnico: 8GB vs 12GB de VRAM em 2026",
+    "format": "9:16",
+    "duration_s": 19,
+    "hook_0_3s": "Placa de 8GB de VRAM ainda aguenta ou já trava em 2026?",
+    "script_pt_br": "Placa de 8GB de VRAM ainda aguenta ou já trava em 2026? No CS2 e Valorant vai sobrar FPS, mas em jogo pesado no alto a memória vira gargalo antes do chip. Compara as duas lado a lado jogo por jogo em reidofps.com.br/vs.",
+    "visual_source": "Tela /vs + Press Kit NVIDIA/AMD",
+    "cta_url": "https://reidofps.com.br/vs",
+    "platforms": ["youtube", "tiktok", "facebook"]
+  }
+]

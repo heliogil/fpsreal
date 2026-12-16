@@ -413,3 +413,140 @@ async def admin_test_email(_: None = Depends(_require_admin)) -> dict:
     if r.status_code >= 300:
         raise HTTPException(status_code=502, detail=f"Brevo HTTP {r.status_code}")
     return {"ok": True, "to": to_email}
+
+
+_ENSURE_SOCIAL_SQL = """
+CREATE TABLE IF NOT EXISTS social_posts (
+    id SERIAL PRIMARY KEY,
+    batch_key VARCHAR(64) NOT NULL,
+    title VARCHAR(180) NOT NULL,
+    platform VARCHAR(32) NOT NULL,
+    format VARCHAR(16) NOT NULL DEFAULT '9:16',
+    hook_0_3s VARCHAR(280) NOT NULL,
+    caption TEXT NOT NULL,
+    cta_url VARCHAR(512) NOT NULL,
+    status VARCHAR(24) NOT NULL DEFAULT 'pending',
+    scheduled_at TIMESTAMPTZ NULL,
+    published_url VARCHAR(512) NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (batch_key, platform)
+)
+"""
+
+_LOTE_01_SEED = [
+    ("L01-01", "Pare de comprar GPU que não cabe no gabinete", "9:16",
+     "Essa placa de vídeo de 320mm NÃO fecha a tampa do gabinete.",
+     "No Rei do FPS você vê as folgas exatas do gabinete em 3D antes de passar o cartão. Teste grátis em reidofps.com.br/wizard",
+     "https://reidofps.com.br/wizard", ["youtube", "tiktok", "facebook"]),
+    ("L01-02", "3 fans na frente com vidro fechado = armadilha de calor", "9:16",
+     "Três ventoinhas na frente com vidro fechado não salvam sua GPU.",
+     "Simule ligando e desligando cada ventoinha no nosso modelo 3D de fluxo de ar em reidofps.com.br/wizard",
+     "https://reidofps.com.br/wizard", ["youtube", "tiktok", "facebook"]),
+    ("L01-03", "O gargalo invisível em 1080p", "9:16",
+     "Colocar placa forte num processador antigo pode empatar em 1080p.",
+     "Troque o seu processador na tabela interativa e veja a estimativa real de FPS em reidofps.com.br/pecas",
+     "https://reidofps.com.br/pecas", ["youtube", "tiktok", "facebook"]),
+    ("L01-04", "Tenho Ryzen 5 5600: qual GPU dá mais ganho real?", "9:16",
+     "Se você já tem um Ryzen 5 5600, não precisa trocar o PC inteiro.",
+     "Coloque sua GPU atual e veja o ranking de upgrade por ganho real em reidofps.com.br/meu-pc",
+     "https://reidofps.com.br/meu-pc", ["youtube", "tiktok", "facebook"]),
+    ("L01-05", "Por que nunca mostramos 'FPS exato garantido'", "9:16",
+     "Quem promete FPS exato igual pra todo mundo tá chutando número.",
+     "Estimativas calibradas por bancada única com banda de confiança. Envie um clipe da sua build em reidofps.com.br/enviar-clipe",
+     "https://reidofps.com.br/enviar-clipe", ["youtube", "tiktok", "facebook", "telegram"]),
+    ("L01-06", "Duelo técnico: 8GB vs 12GB de VRAM em 2026", "9:16",
+     "Placa de 8GB de VRAM ainda aguenta ou já trava em 2026?",
+     "Compare GPUs lado a lado jogo por jogo em reidofps.com.br/vs",
+     "https://reidofps.com.br/vs", ["youtube", "tiktok", "facebook"]),
+]
+
+
+@router.get("/social")
+async def admin_list_social(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    await db.execute(text(_ENSURE_SOCIAL_SQL))
+    rows = (
+        await db.execute(
+            text(
+                "SELECT id, batch_key, title, platform, format, hook_0_3s, caption, "
+                "cta_url, status, scheduled_at, published_url, created_at "
+                "FROM social_posts ORDER BY "
+                "CASE status WHEN 'pending' THEN 0 WHEN 'needs_fix' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END, "
+                "scheduled_at ASC NULLS LAST, id ASC LIMIT 120"
+            )
+        )
+    ).mappings().all()
+    return [
+        {
+            **dict(r),
+            "scheduled_at": r["scheduled_at"].isoformat() if r["scheduled_at"] else None,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/social/seed-lote-01")
+async def admin_seed_lote_01(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await db.execute(text(_ENSURE_SOCIAL_SQL))
+    inserted = 0
+    for key, title, fmt, hook, caption, cta, platforms in _LOTE_01_SEED:
+        for plat in platforms:
+            res = await db.execute(
+                text(
+                    "INSERT INTO social_posts (batch_key, title, platform, format, hook_0_3s, caption, cta_url) "
+                    "VALUES (:k, :t, :p, :f, :h, :c, :u) "
+                    "ON CONFLICT (batch_key, platform) DO NOTHING"
+                ),
+                {"k": key, "t": title, "p": plat, "f": fmt, "h": hook, "c": caption, "u": cta},
+            )
+            inserted += res.rowcount or 0
+    await db.commit()
+    return {"ok": True, "inserted": inserted}
+
+
+def _next_window_utc(now: dt.datetime) -> dt.datetime:
+    """Next Tue (1), Thu (3), or Sat (5) at 21:00 UTC (18:00 BRT)."""
+    for delta in range(1, 8):
+        cand = (now + dt.timedelta(days=delta)).replace(hour=21, minute=0, second=0, microsecond=0)
+        if cand.weekday() in (1, 3, 5):
+            return cand
+    return now + dt.timedelta(days=1)
+
+
+@router.post("/social/{post_id}/{action}")
+async def admin_social_action(
+    post_id: int,
+    action: Literal["approve", "reject", "rework"],
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    await db.execute(text(_ENSURE_SOCIAL_SQL))
+    if action == "approve":
+        sched = _next_window_utc(dt.datetime.now(dt.timezone.utc))
+        res = await db.execute(
+            text(
+                "UPDATE social_posts SET status = 'approved', "
+                "scheduled_at = COALESCE(scheduled_at, :sched) WHERE id = :pid"
+            ),
+            {"sched": sched, "pid": post_id},
+        )
+    elif action == "rework":
+        res = await db.execute(
+            text("UPDATE social_posts SET status = 'needs_fix' WHERE id = :pid"),
+            {"pid": post_id},
+        )
+    else:
+        res = await db.execute(
+            text("UPDATE social_posts SET status = 'rejected' WHERE id = :pid"),
+            {"pid": post_id},
+        )
+    await db.commit()
+    if res.rowcount == 0:
+        raise HTTPException(status_code=404, detail="post not found")
+    return {"id": post_id, "action": action}

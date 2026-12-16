@@ -70,7 +70,21 @@ export type AdminAlertRow = {
   created_at: string | null
 }
 
-type Tab = 'overview' | 'offers' | 'clips' | 'radar' | 'alerts' | 'visuals' | 'health'
+export type AdminSocialPost = {
+  id: number
+  batch_key: string
+  title: string
+  platform: string
+  format: string
+  hook_0_3s: string
+  caption: string
+  cta_url: string
+  status: string
+  scheduled_at: string | null
+  published_url: string | null
+}
+
+type Tab = 'overview' | 'content' | 'offers' | 'clips' | 'radar' | 'alerts' | 'visuals' | 'health'
 
 const INTEGRATION_LABELS: Record<string, string> = {
   awin_api: 'Awin Publisher API (KaBuM!)',
@@ -92,8 +106,11 @@ export default function AdminDashboard({
   radar,
   anomalies,
   alerts,
+  socialPosts,
   onModerateClip,
   onToggleOffer,
+  onSeedLote01,
+  onModerateSocial,
   onSyncPrices,
   onTestEmail,
   onLogout,
@@ -106,8 +123,11 @@ export default function AdminDashboard({
   radar: RadarRow[]
   anomalies: AdminAnomaly[]
   alerts: AdminAlertRow[]
+  socialPosts: AdminSocialPost[]
   onModerateClip: (formData: FormData) => Promise<void>
   onToggleOffer: (formData: FormData) => Promise<void>
+  onSeedLote01: () => Promise<boolean>
+  onModerateSocial: (formData: FormData) => Promise<void>
   onSyncPrices: () => Promise<boolean>
   onTestEmail: () => Promise<boolean>
   onLogout: () => Promise<void>
@@ -120,6 +140,7 @@ export default function AdminDashboard({
 
   const tabs: Array<[Tab, string]> = [
     ['overview', 'Visão Geral & Funil'],
+    ['content', `Conteúdo & Agenda (${socialPosts.filter((p) => p.status === 'pending').length})`],
     ['offers', `Ofertas (${offersCoveredReal}/${offersTotalProducts})`],
     ['clips', `Clipes (${overview.clips_pending})`],
     ['radar', `Radar P0 (${radar.filter((r) => r.priority === 'P0').length})`],
@@ -264,6 +285,123 @@ export default function AdminDashboard({
               </p>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Aba: Conteúdo & Agenda */}
+      {tab === 'content' && (
+        <div className="space-y-4">
+          <div className="card flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div>
+              <strong>Fila Orgânica & Agendamento (Lote 01)</strong>
+              <div className="text-secondary">
+                Aprova e agenda automaticamente para a próxima janela (ter/qui/sáb 18h BRT).
+              </div>
+            </div>
+            <form
+              action={async () => {
+                setBanner(null)
+                const ok = await onSeedLote01()
+                setBanner({
+                  ok,
+                  msg: ok ? 'Lote 01 carregado na fila!' : 'Falha ao carregar Lote 01.',
+                })
+              }}
+            >
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded font-semibold"
+                style={{ background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer' }}
+              >
+                Carregar Lote 01 (6 peças)
+              </button>
+            </form>
+          </div>
+
+          {socialPosts.length === 0 ? (
+            <div className="card text-xs text-secondary">
+              Fila vazia. Clique em <strong>Carregar Lote 01 (6 peças)</strong> acima.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {socialPosts.map((sp) => (
+                <div key={sp.id} className="card flex flex-wrap items-center justify-between gap-4 text-xs">
+                  <div className="space-y-1 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="px-1.5 py-0.5 rounded uppercase font-semibold"
+                        style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}
+                      >
+                        {sp.platform} · {sp.format}
+                      </span>
+                      <span className="num-mono text-secondary">{sp.batch_key}</span>
+                      <strong className="text-sm">{sp.title}</strong>
+                      <span
+                        style={{
+                          color:
+                            sp.status === 'approved'
+                              ? 'var(--fresh)'
+                              : sp.status === 'rejected'
+                              ? 'var(--warn)'
+                              : 'var(--accent)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        [{sp.status}]
+                      </span>
+                    </div>
+                    <div className="text-secondary">
+                      <strong>Hook 0–3s:</strong> {sp.hook_0_3s}
+                    </div>
+                    <div className="text-secondary">{sp.caption}</div>
+                    {sp.scheduled_at && (
+                      <div className="num-mono text-secondary">
+                        Agendado: {new Date(sp.scheduled_at).toLocaleString('pt-BR')}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    {sp.status !== 'approved' && (
+                      <form action={onModerateSocial}>
+                        <input type="hidden" name="id" value={sp.id} />
+                        <input type="hidden" name="action" value="approve" />
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 rounded font-semibold"
+                          style={{ background: 'var(--fresh)', color: '#0d0e11', cursor: 'pointer' }}
+                        >
+                          Aprovar & Agendar
+                        </button>
+                      </form>
+                    )}
+                    <form action={onModerateSocial}>
+                      <input type="hidden" name="id" value={sp.id} />
+                      <input type="hidden" name="action" value="rework" />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1.5 rounded"
+                        style={{ border: '1px solid var(--line)', cursor: 'pointer' }}
+                      >
+                        Correção
+                      </button>
+                    </form>
+                    <form action={onModerateSocial}>
+                      <input type="hidden" name="id" value={sp.id} />
+                      <input type="hidden" name="action" value="reject" />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1.5 rounded"
+                        style={{ border: '1px solid var(--line)', color: 'var(--warn)', cursor: 'pointer' }}
+                      >
+                        Rejeitar
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
