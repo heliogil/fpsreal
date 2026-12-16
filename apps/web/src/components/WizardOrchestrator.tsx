@@ -237,11 +237,17 @@ export default function WizardOrchestrator() {
               className="text-xs underline"
               style={{ color: 'var(--accent-gold)', cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}
             >
-              {showOwned ? 'Ocultar peças que já tenho' : '+ Já tenho algumas peças (aproveitar no orçamento)'}
+              {showOwned
+                ? 'Ocultar peças que já tenho'
+                : `+ Já tenho algumas peças${Object.keys(locked).length ? ` (${Object.keys(locked).length} selecionadas)` : ' (aproveitar no orçamento)'}`}
             </button>
 
             {showOwned && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              <>
+                <p className="text-xs text-secondary mt-2">
+                  As peças marcadas entram como <strong>R$ 0</strong> no cálculo do orçamento restante.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
                 {(['cpu', 'gpu', 'psu', 'case'] as const).map((slot) => (
                   <label key={slot} className="text-xs text-secondary block">
                     <span className="uppercase">{slot}</span>
@@ -266,7 +272,8 @@ export default function WizardOrchestrator() {
                     </select>
                   </label>
                 ))}
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>

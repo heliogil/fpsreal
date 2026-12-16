@@ -196,7 +196,7 @@ async def run_wizard(body: WizardRequest, db: AsyncSession = Depends(get_db)) ->
             if built is None:
                 continue
             parts, total = built
-            if total > budget or total <= 0:
+            if total > budget or (not locked_parts and total <= 0):
                 continue
             figures = fps_map.get((cpu["product_id"], gpu["product_id"]), [])
             if not figures:
@@ -212,7 +212,7 @@ async def run_wizard(body: WizardRequest, db: AsyncSession = Depends(get_db)) ->
                     total_price_brl=float(total),
                     total_tdp_w=total_tdp,
                     avg_fps=round(avg_fps, 1),
-                    fps_per_brl=avg_fps / float(total),
+                    fps_per_brl=(avg_fps / float(total)) if total > 0 else 0.0,
                     fps_figures=[FpsFigure(**f) for f in figures],
                     components=[
                         ComponentOut(

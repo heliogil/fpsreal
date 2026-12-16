@@ -108,13 +108,14 @@ export default function AdminDashboard({
   alerts: AdminAlertRow[]
   onModerateClip: (formData: FormData) => Promise<void>
   onToggleOffer: (formData: FormData) => Promise<void>
-  onSyncPrices: () => Promise<void>
-  onTestEmail: () => Promise<void>
+  onSyncPrices: () => Promise<boolean>
+  onTestEmail: () => Promise<boolean>
   onLogout: () => Promise<void>
 }) {
   const [tab, setTab] = useState<Tab>('overview')
   const [syncing, setSyncing] = useState(false)
   const [testingEmail, setTestingEmail] = useState(false)
+  const [banner, setBanner] = useState<{ ok: boolean; msg: string } | null>(null)
   const [copiedSku, setCopiedSku] = useState<string | null>(null)
 
   const tabs: Array<[Tab, string]> = [
@@ -143,8 +144,13 @@ export default function AdminDashboard({
           <form
             action={async () => {
               setSyncing(true)
+              setBanner(null)
               try {
-                await onSyncPrices()
+                const ok = await onSyncPrices()
+                setBanner({
+                  ok,
+                  msg: ok ? 'Sync de preços executado com sucesso.' : 'Falha ao rodar sync de preços.',
+                })
               } finally {
                 setSyncing(false)
               }
@@ -171,6 +177,20 @@ export default function AdminDashboard({
           </form>
         </div>
       </header>
+
+      {banner && (
+        <div
+          role="status"
+          className="card mb-4 text-xs"
+          style={{
+            borderColor: banner.ok ? 'var(--fresh)' : 'var(--warn)',
+            color: banner.ok ? 'var(--fresh)' : 'var(--warn)',
+            padding: '10px 14px',
+          }}
+        >
+          {banner.msg}
+        </div>
+      )}
 
       <nav className="flex flex-wrap gap-2 mb-6 pb-3" style={{ borderBottom: '1px solid var(--line)' }}>
         {tabs.map(([id, label]) => (
@@ -427,8 +447,15 @@ export default function AdminDashboard({
             <form
               action={async () => {
                 setTestingEmail(true)
+                setBanner(null)
                 try {
-                  await onTestEmail()
+                  const ok = await onTestEmail()
+                  setBanner({
+                    ok,
+                    msg: ok
+                      ? 'E-mail de teste enviado via Brevo para CONTACT_EMAIL.'
+                      : 'Falha ao enviar teste via Brevo (verifique remetente/chave).',
+                  })
                 } finally {
                   setTestingEmail(false)
                 }

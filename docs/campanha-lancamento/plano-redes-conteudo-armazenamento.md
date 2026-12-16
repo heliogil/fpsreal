@@ -75,3 +75,21 @@ Inspirada no `limpeza.timer` do Cardápio IA:
 | **Banco reutilizável (`Viewer3D`, CC0, Press Kits)** | `D:\venture\ReiFps\media-bank\` | **Permanente (revisão 180d)** | Indexado por tag (`gpu`, `airflow`, `cs2`) para recombinar com novos hooks; podar aos 180 dias o que perdeu relevância. |
 | **Clipes da comunidade** | `D:\venture\ReiFps\media-bank\community\` | **90 dias** | Baixar só os aprovados; após 90 dias, deletar o arquivo local (o link original e o `@arroba` ficam salvos no Postgres). |
 | **Vídeos finais publicados** | `D:\venture\ReiFps\media-bank\published\` | **30d → 90d** | Aos **90 dias**: manter apenas os **Top 20% campeões** (para reciclar alterando só o hook `0–3s`) e **deletar os 80% restantes** (o JSON leve permite re-renderizar se um dia precisar). |
+
+---
+
+## 5. Comandos Operacionais Prontos (VPS `pcb_api`)
+
+```bash
+# 1. Sincronizar preços e fotos (KaBuM Awin + Mercado Livre)
+docker exec -w /app pcb_api python -m seed.sync_prices
+
+# 2. Disparar alertas de queda via Brevo (apenas ofertas reais)
+docker exec -w /app pcb_api python -m seed.dispatch_alerts
+
+# 3. Atualizar fila de pautas gringas (P0 fura fila)
+docker exec -w /app pcb_api python -m seed.radar_pautas --days 7
+
+# 4. Exportar lote semanal JSON pronto para o sox-video-studio (Remotion 4)
+docker exec -w /app pcb_api python -m seed.export_content_batch --days 7
+```

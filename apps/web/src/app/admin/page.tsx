@@ -101,20 +101,22 @@ export default async function AdminPage() {
     revalidatePath('/admin')
   }
 
-  async function triggerSync() {
+  async function triggerSync(): Promise<boolean> {
     'use server'
     const expected = process.env.ADMIN_TOKEN?.trim()
-    if (!expected || !(await isAuthed(expected))) return
-    await adminFetch('/admin/sync-prices', expected, { method: 'POST' })
+    if (!expected || !(await isAuthed(expected))) return false
+    const res = await adminFetch<{ ok: boolean }>('/admin/sync-prices', expected, { method: 'POST' })
     revalidatePath('/admin')
+    return Boolean(res?.ok)
   }
 
-  async function testEmail() {
+  async function testEmail(): Promise<boolean> {
     'use server'
     const expected = process.env.ADMIN_TOKEN?.trim()
-    if (!expected || !(await isAuthed(expected))) return
-    await adminFetch('/admin/test-email', expected, { method: 'POST' })
+    if (!expected || !(await isAuthed(expected))) return false
+    const res = await adminFetch<{ ok: boolean }>('/admin/test-email', expected, { method: 'POST' })
     revalidatePath('/admin')
+    return Boolean(res?.ok)
   }
 
   if (!authed) {

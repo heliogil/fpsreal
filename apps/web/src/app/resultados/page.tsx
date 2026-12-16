@@ -11,16 +11,25 @@ import { gameLabel, priorityLabel } from '@/lib/labels'
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
-  searchParams: Promise<{ budget?: string; games?: string; priority?: string; resolution?: string; locked?: string }>
+  searchParams: Promise<Record<string, string | undefined>>
 }
 
-function parseLocked(s?: string): Record<string, number> {
+const COMPONENT_SLOTS = ['cpu', 'gpu', 'ram', 'motherboard', 'storage', 'psu', 'case', 'cooler'] as const
+
+function parseLocked(sp: Record<string, string | undefined>): Record<string, number> {
   const out: Record<string, number> = {}
-  if (!s) return out
-  for (const pair of s.split(',')) {
-    const [slot, rawId] = pair.split(':')
-    const id = Number(rawId)
-    if (slot && Number.isInteger(id) && id > 0) out[slot.trim()] = id
+  if (sp.locked) {
+    for (const pair of sp.locked.split(',')) {
+      const [slot, rawId] = pair.split(':')
+      const id = Number(rawId)
+      if (slot && Number.isInteger(id) && id > 0) out[slot.trim()] = id
+    }
+  }
+  // Também aceita permalink direto gerado por BuildShareBar (?cpu_id=..&gpu_id=..)
+  for (const slot of COMPONENT_SLOTS) {
+    const raw = sp[`${slot}_id`] ?? sp[slot]
+    const id = Number(raw)
+    if (raw && Number.isInteger(id) && id > 0 && !(slot in out)) out[slot] = id
   }
   return out
 }
@@ -49,7 +58,7 @@ export default async function ResultadosPage(props: PageProps) {
   const games = parseGames(searchParams.games)
   const resolution = parseResolution(searchParams.resolution)
   const priority = (searchParams.priority as 'fps' | 'budget' | 'quiet' | 'future_proof') || 'budget'
-  const lockedComponents = parseLocked(searchParams.locked)
+  const lockedComponents = parseLocked(searchParams)
   const contactEmail = process.env.CONTACT_EMAIL?.trim() || undefined
 
   // Live engine first (real, budget-respecting, deduped, mode-ranked builds).

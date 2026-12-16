@@ -36,6 +36,17 @@ CREATE TABLE IF NOT EXISTS community_clips (
 """
 
 
+_ALLOWED_VIDEO_HOSTS = (
+    "youtube.com",
+    "youtu.be",
+    "drive.google.com",
+    "streamable.com",
+    "vimeo.com",
+    "twitch.tv",
+    "clips.twitch.tv",
+)
+
+
 class ClipSubmitIn(BaseModel):
     video_url: str = Field(..., min_length=10, max_length=512)
     game_slug: str = Field(..., min_length=2, max_length=64)
@@ -52,8 +63,11 @@ class ClipSubmitIn(BaseModel):
     def _check_url(cls, v: str) -> str:
         u = v.strip()
         p = urlparse(u)
-        if p.scheme not in ("http", "https") or not p.netloc:
-            raise ValueError("URL de vídeo inválida (use https://)")
+        host = (p.hostname or "").lower()
+        if p.scheme != "https" or not host:
+            raise ValueError("Use uma URL https:// válida.")
+        if not any(host == d or host.endswith("." + d) for d in _ALLOWED_VIDEO_HOSTS):
+            raise ValueError("Use um link do YouTube, Google Drive, Streamable, Vimeo ou Twitch.")
         return u
 
 
