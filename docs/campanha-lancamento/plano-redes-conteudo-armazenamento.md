@@ -10,13 +10,14 @@ Ordem de abertura (custo R$ 0, zero dependência de Direct manual):
 
 1. **YouTube (`@reidofps`)** — *Canal principal* (Shorts `9:16` + futuros comparativos `16:9`).
 2. **TikTok (`@reidofps`)** — Espelho direto dos mesmos MP4 `9:16` do Shorts.
-3. **Canal de Telegram (`t.me/reidofps`)** — Canal de alertas de queda de R$/FPS (alimentado depois pelo `sync_prices.py`).
-4. *(Opcional / espelho passivo)* **Instagram (`@reidofps`)** — Apenas espelhar os vídeos já renderizados, sem gastar esforço com Direct frio.
+3. **Página do Facebook (`Rei do FPS` — Trilha A SOX)** — Espelho automático dos mesmos MP4 `9:16` em **Facebook Reels** + distribuição em grupos BR de PC gamer (dentro do Portfólio verificado da SOX, zero `@instagram` novo, zero plantão de Messenger). Criar em: https://www.facebook.com/pages/create/
+4. **Canal de Telegram (`t.me/reidofps`)** — Canal de alertas de queda de R$/FPS (alimentado depois pelo `sync_prices.py`).
+5. *(Opcional / futuro)* **Instagram (`@reidofps`)** — Só abrir na Trilha C após validação orgânica.
 
 **Kit padrão para todas as contas:**
 - **Avatar:** `D:\venture\ReiFps\apps\web\public\logo-reidofps.png`
 - **Bio:** `Qual PC entrega mais FPS por real? Montador 3D em mm, fluxo de ar real e estimativas de FPS sem hype. Teste grátis: reidofps.com.br`
-- **Link com UTM:** `https://reidofps.com.br/wizard?utm_source=youtube|tiktok|telegram`
+- **Link com UTM:** `https://reidofps.com.br/wizard?utm_source=youtube|tiktok|facebook|telegram`
 - **CTA fixo na descrição:** `Envie um clipe da sua build: https://reidofps.com.br/enviar-clipe`
 
 ---
@@ -42,7 +43,7 @@ Ordem de abertura (custo R$ 0, zero dependência de Direct manual):
           │
           ▼
 [4. PUBLICAÇÃO & TELEMETRIA]
-  └── YouTube Shorts + TikTok + Telegram ─► Medição Umami → /go/{id}
+  └── YouTube Shorts + TikTok + Facebook Reels + Telegram ─► Medição Umami → /go/{id}
 ```
 
 ---
