@@ -28,12 +28,16 @@
 
 ---
 
-## 3. Gameplay Limpa para Comparativos (Os 13 Jogos do Catálogo)
-*Como o YouTube pune conteúdo reutilizado se você pegar gameplay de terceiros:*
-1. **Melhor fonte (100% original, zero risco de Content ID):** gravar **1 clipe de 20–30s sem fala/sem música** de cada jogo principal (`CS2`, `Valorant`, `Fortnite`, `Cyberpunk 2077`, `Elden Ring`, `GTA V`, `Warzone`, `RDR2`) na sua própria máquina (OBS em `1080p60` MP4) e guardar em `media-bank/gameplay/<game_slug>.mp4`. Você grava uma vez e reutiliza em dezenas de comparativos `/vs`.
-2. **Alternativa Creative Commons (`CC-BY`):** busca filtrada por Creative Commons no YouTube (sempre conferir na descrição do vídeo se é `CC-BY` real e dar crédito na descrição do nosso vídeo):
-   - https://www.youtube.com/results?search_query=cs2+gameplay+no+commentary&sp=EgIwAQ%253D%253D
-   - https://www.youtube.com/results?search_query=cyberpunk+2077+gameplay+no+commentary&sp=EgIwAQ%253D%253D
+## 3. Como Substituir Gameplay Sem Comprar/Instalar Nada (Custo R$ 0)
+*Regra operacional: não comprar, baixar nem gravar jogos manualmente no curto/médio prazo.*
+
+1. **Padrão Principal — `Viewer3D` + Motion (`sox-video-studio`) + B-Roll CC0:**
+   - Para comparativos `/vs`, gargalos e builds, a tela principal é a **gravação automática do nosso `Viewer3D`** + gráficos animados de **R$/FPS** em Remotion 4 sobre fundo CC0 (Pexels/Pixabay).
+2. **Apoio Visual dos Jogos (2–3s em corte editorial):**
+   - **Trailers / Press Kits oficiais** das publicadoras (Counter-Strike 2, Valorant, Cyberpunk 2077, Elden Ring) em cortes curtos de 2–3s com narração própria e dados por cima (uso informativo/comparativo).
+   - **YouTube Creative Commons (`CC-BY`)** com crédito na descrição:
+     - https://www.youtube.com/results?search_query=cs2+gameplay+no+commentary&sp=EgIwAQ%253D%253D
+     - https://www.youtube.com/results?search_query=cyberpunk+2077+gameplay+no+commentary&sp=EgIwAQ%253D%253D
 
 ---
 
