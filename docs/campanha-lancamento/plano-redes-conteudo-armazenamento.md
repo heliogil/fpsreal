@@ -94,3 +94,19 @@ docker exec -w /app pcb_api python -m seed.radar_pautas --days 7
 # 4. Exportar lote semanal JSON pronto para o sox-video-studio (Remotion 4)
 docker exec -w /app pcb_api python -m seed.export_content_batch --days 7
 ```
+
+---
+
+## 6. Monetização no YouTube & Política de Mídia Paga (Tração)
+
+### YouTube Shorts vs. Vídeo Longo Horizontal (`16:9`)
+- **Regra de monetização:** AdSense puro de Shorts no Brasil paga pouco (centavos de US$ por 1k views) e exige 10M de views em 90 dias para o YPP.
+- **Papel dos Shorts (`3x/semana`):** descoberta rápida e **tráfego direto para cliques de afiliado** em `reidofps.com.br/wizard` e `/pecas`.
+- **Papel do Vídeo Longo (`1x/semana`, `16:9`):** comparativos e guias semanais (*"Melhor PC até R$ 4.500 hoje — preços reais"*) para capturar busca eterna no YouTube/Google, bater **4.000h assistidas** mais rápido e gerar RPM superior no AdSense.
+
+### Mídia Paga — Ordem de Eficiência (Somente Pós-Dados Reais)
+- **Trava obrigatória:** **R$ 0** em mídia paga antes dos preços reais estarem ativos e **nunca** comprar seguidores (lição S3 do Cardápio de Cinema).
+- **Quando um criativo orgânico já provar retenção + cliques em `/go/{id}`, testar nesta ordem:**
+  1. **TikTok Ads:** menor CPM para vídeo curto de hardware/games no BR.
+  2. **YouTube Ads (Google Ads):** CPV baixo com segmentação direta em vídeos/canais de review de GPU e montagem de PC.
+  3. **Facebook Reels (Trilha A SOX):** reaproveita a estrutura Meta já validada na SOX para clique em link e remarketing.
