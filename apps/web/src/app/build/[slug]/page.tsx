@@ -125,23 +125,23 @@ export default async function BuildDetailPage(props: PageProps) {
   const allDemo = slotData.every((e) => !e.offer || e.offer.merchant.name.toLowerCase().includes('amostra'))
 
 
+  const hasRealOffers = !allDemo && build.total_price_brl > 0
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
-      {
+      ...(hasRealOffers ? [{
         '@type': 'Product',
         name: build.title,
         description: build.subtitle || `Build gamer ${TIER_LABEL[build.tier] ?? build.tier}`,
-        ...(build.total_price_brl > 0 ? {
-          offers: {
-            '@type': 'Offer',
-            price: Math.round(build.total_price_brl),
-            priceCurrency: 'BRL',
-            availability: 'https://schema.org/InStock',
-            url: `${SITE}/build/${build.slug}`,
-          },
-        } : {}),
-      },
+        offers: {
+          '@type': 'Offer',
+          price: Math.round(build.total_price_brl),
+          priceCurrency: 'BRL',
+          availability: 'https://schema.org/InStock',
+          url: `${SITE}/build/${build.slug}`,
+        },
+      }] : []),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [

@@ -80,7 +80,9 @@ jobs:
         run: docker exec pcb_api python -m seed.run_seed
 
       - name: Run tests
-        run: docker exec pcb_api sh -c "pip install -q -r requirements-dev.txt && cd /app && python -m pytest tests/ -q"
+        run: |
+          docker exec -u root pcb_api pip install -q -r requirements-dev.txt
+          docker exec pcb_api sh -c "cd /app && python -m pytest tests/ -q"
 
       - name: API logs on failure
         if: failure()
