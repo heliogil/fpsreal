@@ -46,5 +46,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch { /* API indisponível — sitemap sem estas páginas */ }
 
-  return [...statics, ...buildEntries, ...melhorEntries]
+  const vsPairs: Array<[string, string]> = [
+    ['rtx-5070-ti', 'rtx-4070-super'],
+    ['rtx-5070', 'rtx-4070-super'],
+    ['rtx-5060-ti', 'rtx-4060-ti'],
+    ['rtx-4060', 'rtx-3060'],
+    ['rtx-4070-super', 'rx-9070-xt'],
+    ['rtx-4060', 'rx-7600'],
+    ['rtx-4060-ti', 'rx-7700-xt'],
+    ['rtx-5070-ti', 'rx-7900-xtx'],
+    ['rtx-5090', 'rtx-4090'],
+    ['rtx-5080', 'rtx-4090'],
+    ['rx-7900-xtx', 'rtx-4070-super'],
+  ]
+  const vsEntries: MetadataRoute.Sitemap = vsPairs.map(([a, b]) => ({
+    url: `${BASE}/vs/${a}/${b}`,
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  }))
+
+  return [...statics, ...buildEntries, ...melhorEntries, ...vsEntries]
 }

@@ -66,6 +66,9 @@ def match_product(
         if sku == "cooler-stock-amd":
             continue
         cat = prod.get("category", "")
+        # Avoid matching CPU+motherboard bundles to standalone motherboards/RAM.
+        if cat != "cpu" and " processador " in t:
+            continue
         if price_brl < _MIN_PRICE_BRL.get(cat, 50.0):
             continue
         tokens = _model_tokens(prod)

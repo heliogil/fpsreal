@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: 'Comparar GPUs — FPS por jogo | Rei do FPS',
   description:
     'Compare o desempenho de GPUs jogo a jogo. Estimativas anchor+scale com CPU de referência Ryzen 7 9800X3D. Veja qual GPU entrega mais FPS no seu orçamento.',
+  alternates: { canonical: 'https://reidofps.com.br/vs' },
 }
 
 const GPU_NAMES: Record<string, string> = {

@@ -17,6 +17,7 @@ import sys
 from adapters.base import RawOffer
 from adapters.kabum import KabumAdapter
 from adapters.mercadolivre import MercadoLivreAdapter
+from adapters.terabyte import TerabyteAdapter
 from seed.pricing import _variant_by_product, seed_curated_builds
 from seed.run_seed import _connect
 
@@ -26,6 +27,7 @@ log = logging.getLogger("pcb.sync_prices")
 _MERCHANT_META = {
     "kabum": ("KaBuM!", "feed", "https://www.kabum.com.br"),
     "mercadolivre": ("Mercado Livre", "api", "https://www.mercadolivre.com.br"),
+    "terabyte": ("TerabyteShop", "feed", "https://www.terabyteshop.com.br"),
 }
 
 
@@ -80,7 +82,7 @@ def _upsert_offer(cur, vid: int, merch_id: int, ro: RawOffer) -> None:
 
 def run() -> int:
     raw_offers: list[RawOffer] = []
-    for adapter in (KabumAdapter(), MercadoLivreAdapter()):
+    for adapter in (KabumAdapter(), MercadoLivreAdapter(), TerabyteAdapter()):
         try:
             raw_offers.extend(adapter.fetch())
         except Exception as exc:

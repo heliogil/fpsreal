@@ -11,6 +11,7 @@
 export const metadata = {
   title: 'Peças & FPS — Catálogo ao vivo | Rei do FPS',
   description: 'Catálogo de GPUs e CPUs com banco de FPS estimado por jogo. Compare desempenho em CS2, Valorant, Fortnite e mais antes de comprar.',
+  alternates: { canonical: 'https://reidofps.com.br/pecas' },
   openGraph: {
     title: 'Peças & FPS | Rei do FPS',
     description: 'Explore GPUs e CPUs com estimativas de FPS em jogos reais. Dados ao vivo do motor Harpia.',

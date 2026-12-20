@@ -59,6 +59,7 @@ export async function generateMetadata(props: PageProps) {
     description:
       build.subtitle ||
       `Build gamer ${tierLabel} com melhor custo/FPS. ${build.description || 'Componentes compatíveis, FPS estimado com fonte.'}`,
+    alternates: { canonical: `${SITE}/build/${params.slug}` },
     openGraph: {
       title: `${build.title} — Rei do FPS`,
       description: build.subtitle || `Build ${tierLabel} com melhor custo/FPS`,

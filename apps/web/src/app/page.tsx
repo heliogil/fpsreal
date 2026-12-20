@@ -11,6 +11,7 @@ export const revalidate = 300  // ISR: regenera a landing a cada 5 minutos
 export const metadata: Metadata = {
   title: 'Rei do FPS — O PC com mais FPS pelo seu dinheiro',
   description: 'Diga o orçamento: montamos a build, conferimos se cabe, calculamos o fluxo de ar e mostramos o FPS em 3D, com a margem de erro de cada número. Recalculado todo dia.',
+  alternates: { canonical: 'https://reidofps.com.br' },
   openGraph: {
     title: 'Rei do FPS — Melhor build gamer para o seu orçamento',
     description: 'Compare builds gamer por custo/FPS para o mercado brasileiro. Estimativas de FPS com fonte pública e banda de confiança.',

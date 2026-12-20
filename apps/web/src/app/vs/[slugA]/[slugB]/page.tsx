@@ -24,6 +24,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return {
     title: `${gpu_a.name} vs ${gpu_b.name} — FPS em ${rows.length} jogos | Rei do FPS`,
     description: `Comparação de FPS jogo a jogo: ${gpu_a.name} vs ${gpu_b.name} em CS2, Fortnite, Cyberpunk 2077 e mais ${rows.length - 3} jogos. CPU de referência: ${data.reference_cpu_name}. Estimativas anchor+scale.`,
+    alternates: { canonical: `https://reidofps.com.br/vs/${params.slugA}/${params.slugB}` },
   }
 }
 

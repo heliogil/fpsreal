@@ -11,11 +11,12 @@ from .geometry_data import CASE_GEOMETRY, COOLER_GEOMETRY
 # FONTE: página de compatibilidade do próprio fabricante. Rever ao adicionar
 # cooler novo — ver tarefa T-02 no roadmap.
 COOLER_SOCKETS = {
-    "cooler-stock-amd": ["AM4", "AM5"],
-    "cooler-ak400":     ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
-    "cooler-pa120":     ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
-    "cooler-lt520":     ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
-    "cooler-lf3-360":   ["AM4", "AM5", "LGA1700", "LGA1851"],
+    "cooler-stock-amd":    ["AM4", "AM5"],
+    "cooler-ak400":        ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
+    "cooler-pa120":        ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
+    "cooler-lt520":        ["AM4", "AM5", "LGA1700", "LGA1200", "LGA1151"],
+    "cooler-mystique-240": ["AM4", "AM5", "LGA1851", "LGA1700", "LGA1200", "LGA1151"],
+    "cooler-lf3-360":      ["AM4", "AM5", "LGA1700", "LGA1851"],
 }
 
 # ── que formatos de placa cada formato de gabinete aceita ────────────────────
@@ -126,21 +127,37 @@ CPUS = [
 RAM = [
     ("ram-ddr5-6000-32", "Corsair Vengeance 32GB (2x16) DDR5-6000", "Corsair",  "DDR5", 6000, 32, "2x16", 35),
     ("ram-ddr5-6000-16", "Kingston Fury Beast 16GB (2x8) DDR5-6000","Kingston", "DDR5", 6000, 16, "2x8",  35),
+    ("ram-ddr5-5600-16", "Kingston Fury Beast 16GB 5600MHz DDR5",    "Kingston", "DDR5", 5600, 16, "1x16", 35),
     ("ram-ddr4-3600-16", "Corsair Vengeance LPX 16GB (2x8) DDR4-3600","Corsair","DDR4", 3600, 16, "2x8",  34),
+    ("ram-ddr4-3200-8-fury", "Kingston Fury Beast 8GB 3200MHz DDR4", "Kingston", "DDR4", 3200,  8, "1x8",  35),
+    ("ram-ddr4-3200-8-lpx",  "Corsair Vengeance LPX 8GB 3200MHz DDR4","Corsair", "DDR4", 3200,  8, "1x8",  34),
+    ("ram-ddr4-3200-8-crucial", "Crucial Basics 8GB 3200MHz DDR4",    "Crucial", "DDR4", 3200,  8, "1x8",  32),
+    ("ram-ddr4-3200-16-d35", "XPG GAMMIX D35 16GB 3200MHz DDR4",      "XPG",     "DDR4", 3200, 16, "1x16", 34),
 ]
 
 # m2_slots/ram_slots/max_ram_speed_mts: ficha oficial do fabricante (T-06).
 MOBOS = [
-    ("mb-b650-tuf",      "ASUS TUF Gaming B650-PLUS",   "ASUS",    "AM5",     "DDR5", "ATX", 3, 4, 7600),
-    ("mb-b650-tomahawk", "MSI B650 Tomahawk WiFi",      "MSI",     "AM5",     "DDR5", "ATX", 3, 4, 7600),
-    ("mb-b760-gaming-x", "Gigabyte B760 Gaming X DDR5", "Gigabyte","LGA1700", "DDR5", "ATX", 3, 4, 7600),
-    ("mb-b550-steel",    "ASRock B550 Steel Legend",    "ASRock",  "AM4",     "DDR4", "ATX", 2, 4, 4733),
+    ("mb-b650-tuf",      "ASUS TUF Gaming B650-PLUS",   "ASUS",    "AM5",     "DDR5", "ATX",  3, 4, 7600),
+    ("mb-b650-tomahawk", "MSI B650 Tomahawk WiFi",      "MSI",     "AM5",     "DDR5", "ATX",  3, 4, 7600),
+    ("mb-b650m-ayw",     "ASUS B650M-AYW WIFI",         "ASUS",    "AM5",     "DDR5", "mATX", 2, 2, 8000),
+    ("mb-b650m-d3hp",    "Gigabyte B650M D3HP",         "Gigabyte","AM5",     "DDR5", "mATX", 2, 4, 7600),
+    ("mb-a620m-prime",   "ASUS PRIME A620AM-K",         "ASUS",    "AM5",     "DDR5", "mATX", 1, 2, 6400),
+    ("mb-b760-gaming-x", "Gigabyte B760 Gaming X DDR5", "Gigabyte","LGA1700", "DDR5", "ATX",  3, 4, 7600),
+    ("mb-b760m-p",       "MSI PRO B760M-P DDR5",        "MSI",     "LGA1700", "DDR5", "mATX", 2, 4, 6800),
+    ("mb-h610m-k-d4",    "Gigabyte H610M K DDR4",       "Gigabyte","LGA1700", "DDR4", "mATX", 1, 2, 3200),
+    ("mb-b550-steel",    "ASRock B550 Steel Legend",    "ASRock",  "AM4",     "DDR4", "ATX",  2, 4, 4733),
+    ("mb-b550m-aorus",   "Gigabyte B550M Aorus Elite",  "Gigabyte","AM4",     "DDR4", "mATX", 2, 4, 4733),
+    ("mb-b550m-a-pro",   "MSI B550M-A PRO",             "MSI",     "AM4",     "DDR4", "mATX", 1, 2, 4600),
+    ("mb-a520m-a-pro",   "MSI A520M-A PRO",             "MSI",     "AM4",     "DDR4", "mATX", 1, 2, 4600),
 ]
 
 STORAGE = [
-    ("ssd-nv2-1tb",   "Kingston NV2 1TB NVMe",     "Kingston", "PCIe 4.0 NVMe", 1000),
-    ("ssd-sn770-1tb", "WD Black SN770 1TB NVMe",   "Western Digital", "PCIe 4.0 NVMe", 1000),
-    ("ssd-990pro-2tb","Samsung 990 Pro 2TB NVMe",  "Samsung",  "PCIe 4.0 NVMe", 2000),
+    ("ssd-nv2-1tb",       "Kingston NV2 1TB NVMe",       "Kingston", "PCIe 4.0 NVMe", 1000),
+    ("ssd-nv3-1tb",       "Kingston NV3 1TB NVMe",       "Kingston", "PCIe 4.0 NVMe", 1000),
+    ("ssd-nv3-500gb",     "Kingston NV3 500GB NVMe",     "Kingston", "PCIe 4.0 NVMe",  500),
+    ("ssd-legend860-1tb", "Adata Legend 860 1TB NVMe",   "Adata",    "PCIe 4.0 NVMe", 1000),
+    ("ssd-sn770-1tb",     "WD Black SN770 1TB NVMe",     "Western Digital", "PCIe 4.0 NVMe", 1000),
+    ("ssd-990pro-2tb",    "Samsung 990 Pro 2TB NVMe",    "Samsung",  "PCIe 4.0 NVMe", 2000),
 ]
 
 # length_mm = comprimento físico da fonte (ficha do fabricante). CX/RMe usam o
@@ -152,11 +169,16 @@ STORAGE = [
 # A1000G que anunciam explicitamente) — atx_version="2.4" é inferido por
 # ausência de selo mais novo, não uma ficha que diga o número exato.
 PSUS = [
-    ("psu-cx550",   "Corsair CX550",       "Corsair", 550,  "80+ Bronze", False, 140, 2, False, "2.4"),
-    ("psu-rm650",   "Corsair RM650",       "Corsair", 650,  "80+ Gold",   True,  160, 4, False, "2.4"),
-    ("psu-rm750e",  "Corsair RM750e",      "Corsair", 750,  "80+ Gold",   True,  140, 2, True,  "3.1"),
-    ("psu-rm850",   "Corsair RM850",       "Corsair", 850,  "80+ Gold",   True,  160, 4, False, "2.4"),
-    ("psu-a1000g",  "MSI MPG A1000G",      "MSI",     1000, "80+ Gold",   True,  150, 4, True,  "3.1"),
+    ("psu-cx550",    "Corsair CX550",       "Corsair", 550,  "80+ Bronze", False, 140, 2, False, "2.4"),
+    ("psu-cx650",    "Corsair CX650",       "Corsair", 650,  "80+ Bronze", False, 140, 2, False, "2.4"),
+    ("psu-mag-bn65a","MSI MAG BN65A",       "MSI",     650,  "80+ Bronze", False, 140, 2, False, "2.4"),
+    ("psu-rm650",    "Corsair RM650",       "Corsair", 650,  "80+ Gold",   True,  160, 4, False, "2.4"),
+    ("psu-rm750e",   "Corsair RM750e",      "Corsair", 750,  "80+ Gold",   True,  140, 2, True,  "3.1"),
+    ("psu-rm850",    "Corsair RM850",       "Corsair", 850,  "80+ Gold",   True,  160, 4, False, "2.4"),
+    ("psu-rm850e",   "Corsair RM850e",      "Corsair", 850,  "80+ Gold",   True,  140, 3, True,  "3.1"),
+    ("psu-pq850g",   "DeepCool GamerStorm PQ850G", "DeepCool", 850, "80+ Gold", True, 140, 3, True, "3.1"),
+    ("psu-mwe-750-v3","Cooler Master MWE Gold 750 V3", "Cooler Master", 750, "80+ Gold", True, 140, 3, True, "3.1"),
+    ("psu-a1000g",   "MSI MPG A1000G",      "MSI",     1000, "80+ Gold",   True,  150, 4, True,  "3.1"),
 ]
 
 # max_psu_length_mm = ficha oficial do fabricante do gabinete (T-04). Conferido:
@@ -175,7 +197,10 @@ CASES = [
     # o motor soma mount a mount (geometry_data: fan_cfm) — entrada 3×85.96 +
     # 2×55 (cobertura da fonte) = 368, saída 1×85.96. Os totais abaixo são só o
     # resumo dessa soma (o motor usa a soma quando todos os mounts têm ficha).
-    ("case-flux-pro",    "Antec Flux Pro",          "Antec",   "ATX", 455, 190, "high",   368, 86, 180),
+    ("case-flux-pro",         "Antec Flux Pro",          "Antec",      "ATX", 455, 190, "high",   368, 86, 180),
+    ("case-montech-xr",       "Montech XR",              "Montech",    "ATX", 420, 175, "medium", 110, 55, 230),
+    ("case-redragon-eternal", "Redragon Eternal",        "Redragon",   "ATX", 403, 185, "low",      0,  0, 200),
+    ("case-superframe-drakor","SuperFrame Drakor",       "SuperFrame", "ATX", 415, 160, "high",   165, 55, 200),
 ]
 
 # tdp_rating_w (auditoria 2026-08-12, alimenta a regra ativa cooler_tdp_headroom):
@@ -190,6 +215,7 @@ COOLERS = [
     ("cooler-ak400",      "DeepCool AK400",                   "DeepCool",     "tower_65w",  220, 155),
     ("cooler-pa120",      "Thermalright Peerless Assassin 120","Thermalright","tower_125w", 245, 157),
     ("cooler-lt520",      "DeepCool LT520 240mm AIO",         "DeepCool",     "aio_240",    280, 27),
+    ("cooler-mystique-240","DeepCool Mystique 240",           "DeepCool",     "aio_240",    280, 27),
     ("cooler-lf3-360",    "Arctic Liquid Freezer III 360",    "Arctic",       "aio_360",    300, 38),
 ]
 

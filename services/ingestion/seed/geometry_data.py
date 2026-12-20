@@ -107,6 +107,43 @@ CASE_GEOMETRY: dict[str, dict] = {
              "x": 30, "y": 412, "w": 420, "h": 28, "orient": "exhaust", "stock": False},
         ],
     },
+    "case-montech-xr": {
+        "interior_mm": {"depth": 430, "height": 410},
+        "mounts": [
+            {"id": "front_bottom", "kind": "fan120", "accepts": ["fan120"],
+             "x": 0, "y": 75, "w": 28, "h": 120, "orient": "intake", "stock": True},
+            {"id": "front_top", "kind": "fan120", "accepts": ["fan120"],
+             "x": 0, "y": 205, "w": 28, "h": 120, "orient": "intake", "stock": True},
+            {"id": "rear", "kind": "fan120", "accepts": ["fan120"],
+             "x": 402, "y": 250, "w": 28, "h": 120, "orient": "exhaust", "stock": True},
+            {"id": "top_bay", "kind": "rad_bay", "accepts": ["fan120", "fan140", "rad240", "rad360"],
+             "x": 20, "y": 382, "w": 400, "h": 28, "orient": "exhaust", "stock": False},
+        ],
+    },
+    "case-redragon-eternal": {
+        "interior_mm": {"depth": 415, "height": 390},
+        "mounts": [
+            {"id": "rear", "kind": "fan120", "accepts": ["fan120"],
+             "x": 387, "y": 235, "w": 28, "h": 120, "orient": "exhaust", "stock": False},
+            {"id": "top_bay", "kind": "rad_bay", "accepts": ["fan120", "rad240", "rad360"],
+             "x": 20, "y": 362, "w": 390, "h": 28, "orient": "exhaust", "stock": False},
+        ],
+    },
+    "case-superframe-drakor": {
+        "interior_mm": {"depth": 420, "height": 400},
+        "mounts": [
+            {"id": "front_bottom", "kind": "fan120", "accepts": ["fan120"],
+             "x": 0, "y": 40, "w": 28, "h": 120, "orient": "intake", "stock": True},
+            {"id": "front_mid", "kind": "fan120", "accepts": ["fan120"],
+             "x": 0, "y": 165, "w": 28, "h": 120, "orient": "intake", "stock": True},
+            {"id": "front_top", "kind": "fan120", "accepts": ["fan120"],
+             "x": 0, "y": 290, "w": 28, "h": 120, "orient": "intake", "stock": True},
+            {"id": "rear", "kind": "fan120", "accepts": ["fan120"],
+             "x": 392, "y": 245, "w": 28, "h": 120, "orient": "exhaust", "stock": True},
+            {"id": "top_bay", "kind": "rad_bay", "accepts": ["fan120", "rad240", "rad360"],
+             "x": 20, "y": 372, "w": 390, "h": 28, "orient": "exhaust", "stock": False},
+        ],
+    },
 }
 
 # Dimensões visuais/físicas por tipo de cooler (complementa specs do catálogo).
@@ -115,8 +152,9 @@ COOLER_GEOMETRY: dict[str, dict] = {
     "cooler-stock-amd": {"body_w_mm": 80},
     "cooler-ak400":     {"body_w_mm": 100},
     "cooler-pa120":     {"body_w_mm": 125},
-    "cooler-lt520":     {"rad_class": "rad240", "radiator_mm": 282, "fan_count": 2},
-    "cooler-lf3-360":   {"rad_class": "rad360", "radiator_mm": 398, "fan_count": 3},
+    "cooler-lt520":       {"rad_class": "rad240", "radiator_mm": 282, "fan_count": 2},
+    "cooler-mystique-240":{"rad_class": "rad240", "radiator_mm": 282, "fan_count": 2},
+    "cooler-lf3-360":     {"rad_class": "rad360", "radiator_mm": 398, "fan_count": 3},
 }
 
 # Constantes de form factor (padrões da indústria, usados quando a spec não declara)
