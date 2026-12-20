@@ -1,19 +1,14 @@
-# Rei do FPS — CI/CD
+# Rei do FPS — CI (CD é puxado localmente pela VPS via timer pcb-deploy)
 #
 # CI (push to main + PRs to main): sobe a stack Docker real a partir de um
 # checkout limpo, aplica o schema de produção (db/schema.sql), faz seed e
 # corre a suite smoke + contract contra a API a correr. Como arranca do zero,
 # também apanha regressões do tipo "não arranca".
 #
-# CD (push to main, depois da CI verde): SSH à VPS → git reset para origin/main
-# → build → up → health check. Recusa-se a avançar se a VPS tiver alterações
-# locais por commitar (o código só no servidor já se perdeu uma vez).
-#
-# Para ligar o deploy automático (Settings → Secrets and variables → Actions):
-#   VPS_HOST    = IP/hostname da VPS
-#   VPS_SSH_KEY = chave SSH PRIVADA autorizada na VPS (idealmente uma chave só
-#                 para deploy, não a chave pessoal de root)
-# Sem VPS_SSH_KEY o job de deploy termina verde com um aviso — a CI continua útil.
+# CD: NÃO é executado pelo GitHub Actions. Nenhuma chave SSH ou segredo da
+# VPS é armazenado neste repositório. O timer systemd `pcb-deploy.timer` na
+# VPS consulta `origin/main` a cada 5 minutos e só aplica um commit depois
+# que `TypeScript check` e `API smoke + contract tests` concluírem `success`.
 
 name: CI/CD
 
@@ -107,58 +102,19 @@ jobs:
       - name: Type check
         run: cd apps/web && npx tsc --noEmit
 
-  deploy:
-    name: Deploy to VPS
+  cd-info:
+    name: Deploy info (pull na VPS)
     needs: [api-tests, typecheck]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
     steps:
-      - name: Check for deploy secret
-        id: check
-        env:
-          HAS_KEY: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST != '' }}
+      - name: Report pull-based CD
         run: |
-          if [ "$HAS_KEY" != "true" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::VPS_HOST/VPS_SSH_KEY not set — skipping deploy."
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### Deploy NÃO executado pelo GitHub Actions
 
-      - name: Deploy over SSH
-        if: steps.check.outputs.enabled == 'true'
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: root
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script_stop: true
-          command_timeout: 40m
-          script: |
-            set -e
-            cd /opt/pc-builder-br
-            if [ -n "$(git status --porcelain)" ]; then
-              echo "VPS has uncommitted changes — refusing to deploy over them:"
-              git status --short
-              exit 1
-            fi
-            TS=$(date +%Y%m%d-%H%M%S)
-            docker tag pc-builder-br-pcb_web "pcb-web-rollback:$TS" || true
-            docker tag pc-builder-br-pcb_api "pcb-api-rollback:$TS" || true
-            git fetch origin main
-            git checkout -q -B main origin/main
-            docker compose build pcb_api pcb_web
-            docker compose up -d --no-deps pcb_api pcb_web
-            for i in $(seq 1 60); do
-              if curl -sf http://127.0.0.1:8100/health | grep -q '"db":"connected"' \
-                 && curl -sf -o /dev/null http://127.0.0.1:3100/; then
-                echo "deploy healthy ($(git log --oneline -1))"; exit 0
-              fi
-              sleep 3
-            done
-            echo "health check failed after deploy — rollback images tagged pcb-*-rollback:$TS"
-            docker compose logs --tail=50 pcb_api pcb_web
-            exit 1
+          CD é puxado localmente pela VPS (timer `pcb-deploy`).
+          Deploy NÃO é executado pelo GitHub Actions.
+          Nenhuma chave SSH ou segredo da VPS reside neste repositório.
+          EOF
+          echo "CD é puxado localmente pela VPS (timer pcb-deploy). Deploy NÃO é executado pelo GitHub Actions."
