@@ -127,3 +127,5 @@ done
 log "[DEPLOY_HEALTH_FAILED] sha=${REMOTE_SHA} rollback_tag=${TS} — health check falhou apos 60x3s"
 docker compose logs --tail=40 pcb_api pcb_web || true
 exit 1
+
+# CD pull-based ativo via systemd timer pcb-deploy (a cada 5 min).
