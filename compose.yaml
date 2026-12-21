@@ -78,6 +78,8 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       # e-mail público (privacidade/LGPD + "avisa a gente"). Vazio ⇒ link escondido.
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      # analytics próprio (Umami): necessário em runtime para rotas SSR dinâmicas (/, /build/*, /melhor-pc-gamer*)
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     networks:
       - pcb_net
     depends_on:
