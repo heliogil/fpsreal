@@ -11,6 +11,7 @@ import {
 } from '@/lib/live-server'
 import type { LiveProduct } from '@/lib/live-server'
 import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
+import MonitorRecommendation from '@/components/MonitorRecommendation'
 import { REFERENCE_GAMES } from '@/lib/metrics'
 import type { BuildComponents } from '@/lib/repositories/types'
 import { gameLabel } from '@/lib/labels'
@@ -79,8 +80,10 @@ export default async function BuildDetailPage(props: PageProps) {
 
   const components = build.components as unknown as Record<string, number>
 
-  const [fpsEstimates, compatRaw, interior, caseOptions, cpfs, slotData] = await Promise.all([
-    getLiveFpsByBuild(build.components.cpu_id, build.components.gpu_id, res),
+  const [fps1080, fps1440, fps4k, compatRaw, interior, caseOptions, cpfs, slotData] = await Promise.all([
+    getLiveFpsByBuild(build.components.cpu_id, build.components.gpu_id, '1080p'),
+    getLiveFpsByBuild(build.components.cpu_id, build.components.gpu_id, '1440p'),
+    getLiveFpsByBuild(build.components.cpu_id, build.components.gpu_id, '4k'),
     checkLiveCompatibility(components),
     getLiveInterior(components),
     getLiveCases(),
@@ -94,6 +97,8 @@ export default async function BuildDetailPage(props: PageProps) {
       }),
     ),
   ])
+  const fpsByRes = { '1080p': fps1080, '1440p': fps1440, '4k': fps4k }
+  const fpsEstimates = fpsByRes[res]
 
   const compat = compatRaw ?? { errors: [], warnings: [], clearances: {}, checks: [], airflow: [] }
   const products: Record<string, LiveProduct | null> = Object.fromEntries(slotData.map((s) => [s.slot, s.product]))
@@ -347,6 +352,9 @@ export default async function BuildDetailPage(props: PageProps) {
           )
         })()}
       </section>
+
+      {/* ── recomendação de monitor ideal (evita gastar em resolução/Hz sobrando) ── */}
+      <MonitorRecommendation byRes={fpsByRes} activeRes={res} />
 
       {/* anúncio: depois da lista de FPS — nunca no visualizador nem junto do veredicto */}
       <AdSlot client={ads?.client} slot={ads?.slots.build_fps} />
