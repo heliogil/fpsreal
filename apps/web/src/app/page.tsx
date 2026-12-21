@@ -87,7 +87,10 @@ export default async function HomePage() {
   const ads = adsConfig()
   const builds = (await getLiveBuilds()) ?? (await getMockRepository().builds.getAll())
   const tronos = builds.filter((b) => !b.is_rei_absoluto)
-  const enriched = await Promise.all(tronos.map(enrich))
+  // Exclui faixas sem preço/FPS real (ex.: R$ 0 / R$ 0,00/FPS) até terem oferta válida
+  const enriched = (await Promise.all(tronos.map(enrich))).filter(
+    (e) => e.b.total_price_brl > 0 && e.avg > 0 && e.cpf > 0,
+  )
   enriched.sort((a, b) => a.b.total_price_brl - b.b.total_price_brl)
 
   // Herói = o melhor custo/FPS de hoje (o Rei de referência do site)
@@ -226,6 +229,7 @@ export default async function HomePage() {
       </section>
 
       {/* ============ O REI DE CADA FAIXA ============ */}
+      {enriched.length > 0 && (
       <section id="challengers" style={{ padding: 'clamp(36px,5vw,52px) clamp(16px,4vw,40px)', scrollMarginTop: 80 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 22, flexWrap: 'wrap', gap: 8 }}>
           <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(24px,3vw,30px)', margin: 0, color: 'var(--strong)' }}>O Rei de cada faixa</h2>
@@ -260,6 +264,7 @@ export default async function HomePage() {
           })}
         </div>
       </section>
+      )}
 
       {/* ============ POR ORÇAMENTO ============ */}
       {groups.length > 0 && (
