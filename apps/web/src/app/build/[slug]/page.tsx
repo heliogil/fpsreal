@@ -200,7 +200,7 @@ export default async function BuildDetailPage(props: PageProps) {
             </div>
             <div style={{ display: 'flex', gap: 18, alignItems: 'baseline', marginTop: 14 }}>
               <span className="mono" style={{ fontSize: 20, fontWeight: 600, color: 'var(--strong)' }}>{fmtR(build.total_price_brl)}</span>
-              {avgFps > 0 && <span className="mono" style={{ fontSize: 12, color: 'var(--dim2)' }}>{Math.round(avgFps)} FPS médios</span>}
+              {avgFps > 0 && <span className="mono" style={{ fontSize: 12, color: 'var(--dim2)' }}>{Math.round(avgFps)} FPS médios (1080p)</span>}
             </div>
             {allDemo && (
               <div style={{ marginTop: 10, fontSize: 10.5, color: 'var(--dim2)' }}>preço de amostra · afiliados em breve</div>
@@ -324,8 +324,8 @@ export default async function BuildDetailPage(props: PageProps) {
               <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '10px 0', borderTop: '1px solid var(--line2)' }}>
                 <span style={{ flex: 1, minWidth: 0, color: 'var(--text)', fontSize: 14.5 }}>{gameLabel(e.game_slug)}</span>
                 <span className="mono" style={{ fontSize: 17, fontWeight: 600, color: 'var(--strong)' }}>{Math.round(e.fps)}</span>
-                <span style={{ fontSize: 12, color: 'var(--dim2)', minWidth: 92, textAlign: 'right' }}>
-                  <span className="mono">{lo}–{hi}</span> fps
+                <span style={{ fontSize: 12, color: 'var(--dim2)', minWidth: 128, textAlign: 'right' }}>
+                  <span className="mono">{lo}–{hi}</span> fps · {res}
                 </span>
               </div>
             )

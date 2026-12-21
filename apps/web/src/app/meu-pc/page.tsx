@@ -39,7 +39,7 @@ function UpgradeCard({ u, res }: { u: Upg; res: Res }) {
         <span className="num-mono" style={{ ...mono, color: 'var(--text-mono)' }}>{brl(u.price_brl)}</span>
       </div>
       <div className="flex items-baseline gap-3 mb-2">
-        <span className="num-mono text-xl font-bold">{Math.round(u.avg_fps)}<span className="text-xs text-secondary"> FPS</span></span>
+        <span className="num-mono text-xl font-bold">{Math.round(u.avg_fps)}<span className="text-xs text-secondary"> FPS · {res}</span></span>
         {u.gain_fps != null && u.gain_fps > 0 && (
           <span className="num-mono text-sm" style={{ color: 'var(--accent-green,#7fd6a3)' }}>
             +{Math.round(u.gain_fps)} FPS{u.gain_pct != null ? ` (+${u.gain_pct}%)` : ''}
@@ -169,7 +169,7 @@ export default function MeuPcPage() {
             </div>
             {curFps != null ? (
               <div className="text-right">
-                <div className="num-mono text-2xl font-bold">{Math.round(curFps)}<span className="text-xs text-secondary"> FPS méd.</span></div>
+                <div className="num-mono text-2xl font-bold">{Math.round(curFps)}<span className="text-xs text-secondary"> FPS méd. · {res}</span></div>
                 <div className="text-xs text-secondary">{res} · 4 jogos</div>
               </div>
             ) : (

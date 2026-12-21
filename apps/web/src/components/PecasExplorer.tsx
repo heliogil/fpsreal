@@ -227,7 +227,7 @@ export default function PecasExplorer({
                     return (
                       <td key={slug} className="text-right py-2 px-3 num-mono" style={{ fontFamily: 'var(--font-plex-mono), monospace' }}>
                         {v !== undefined ? `${Math.round(v)}` : '—'}
-                        <span className="text-secondary" style={{ fontSize: '0.7em' }}> fps</span>
+                        <span className="text-secondary" style={{ fontSize: '0.7em' }}> fps ({res})</span>
                       </td>
                     )
                   })}

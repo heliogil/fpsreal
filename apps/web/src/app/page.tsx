@@ -214,12 +214,12 @@ export default async function HomePage() {
                 {heroNames?.cpu ? `${heroNames.cpu} + ${heroNames.gpu}` : hero.b.title}
               </div>
               <div className="mono" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--accent)' }}>
-                {fmtCpf(hero.cpf)}<span style={{ fontSize: 13, color: 'var(--dim)' }}> /FPS</span>
+                {fmtCpf(hero.cpf)}<span style={{ fontSize: 13, color: 'var(--dim)' }}> /FPS · 1080p</span>
               </div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginTop: 10, fontSize: 13, color: 'var(--dim)' }}>
                 <span className="mono" style={{ color: 'var(--text)' }}>{fmtR(hero.b.total_price_brl)}</span>
                 <span>·</span>
-                <span><span className="mono" style={{ color: 'var(--text)' }}>{Math.round(hero.avg)}</span> FPS médios</span>
+                <span><span className="mono" style={{ color: 'var(--text)' }}>{Math.round(hero.avg)}</span> FPS médios (1080p)</span>
                 <span style={{ flex: 1 }} />
                 <span style={{ color: 'var(--accent-2)', fontWeight: 600 }}>ver →</span>
               </div>
@@ -253,11 +253,11 @@ export default async function HomePage() {
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 10 }}>
                   <span className="mono" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--accent)' }}>{Math.round(avg)}</span>
-                  <span style={{ fontSize: 13, color: 'var(--dim)' }}>FPS médios</span>
+                  <span style={{ fontSize: 13, color: 'var(--dim)' }}>FPS médios · 1080p</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line2)', fontSize: 13 }}>
                   <span className="mono" style={{ color: 'var(--text)' }}>{fmtR(b.total_price_brl)}</span>
-                  <span className="mono" style={{ color: 'var(--dim)' }}>{fmtCpf(cpf)}/FPS</span>
+                  <span className="mono" style={{ color: 'var(--dim)' }}>{fmtCpf(cpf)}/FPS · 1080p</span>
                 </div>
               </Link>
             )
@@ -277,7 +277,7 @@ export default async function HomePage() {
             {groups.map((g) => (
               <Link key={g.from} href={`/melhor-pc-gamer/${budgetSlug(g.from)}`} className="hovcard" style={{ ...chip, fontWeight: 500, fontSize: 13.5 }}>
                 até {fmtBudget(g.from)}
-                <span className="mono" style={{ color: 'var(--dim)', marginLeft: 8 }}>{Math.round(g.pick.avg_fps)} FPS</span>
+                <span className="mono" style={{ color: 'var(--dim)', marginLeft: 8 }}>{Math.round(g.pick.avg_fps)} FPS · 1080p</span>
               </Link>
             ))}
           </div>

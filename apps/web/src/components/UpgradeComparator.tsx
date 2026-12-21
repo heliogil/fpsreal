@@ -725,7 +725,7 @@ export default function UpgradeComparator({
                         <div key={g.slug} className="rounded-lg p-2" style={{ background: 'var(--panel2)' }}>
                           <div className="text-xs" style={{ color: 'var(--dim)' }}>{g.label}</div>
                           <div className="mono text-sm font-semibold" style={{ color: 'var(--strong)' }}>
-                            {g.alt !== null ? Math.round(g.alt) : '—'} <span className="text-xs font-normal" style={{ color: 'var(--dim2)' }}>fps</span>
+                            {g.alt !== null ? Math.round(g.alt) : '—'} <span className="text-xs font-normal" style={{ color: 'var(--dim2)' }}>fps · {res.toUpperCase()}</span>
                           </div>
                           <div className="mono text-xs" style={{ color: pctColor(g.pct) }}>{fmtPct(g.pct)}</div>
                         </div>
@@ -829,7 +829,7 @@ export default function UpgradeComparator({
                         <div key={g.slug} className="rounded-lg p-2" style={{ background: 'var(--panel2)' }}>
                           <div className="text-xs" style={{ color: 'var(--dim)' }}>{g.label}</div>
                           <div className="mono text-sm font-semibold" style={{ color: 'var(--strong)' }}>
-                            {g.alt !== null ? Math.round(g.alt) : '—'} <span className="text-xs font-normal" style={{ color: 'var(--dim2)' }}>fps</span>
+                            {g.alt !== null ? Math.round(g.alt) : '—'} <span className="text-xs font-normal" style={{ color: 'var(--dim2)' }}>fps · {res.toUpperCase()}</span>
                           </div>
                           <div className="mono text-xs" style={{ color: pctColor(g.pct) }}>{fmtPct(g.pct)}</div>
                         </div>

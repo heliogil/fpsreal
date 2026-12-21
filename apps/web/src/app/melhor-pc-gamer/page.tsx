@@ -52,7 +52,7 @@ export default async function MelhorPcIndex() {
                 até {fmtBudget(g.from)}{g.to > g.from ? ` a ${fmtBudget(g.to)}` : ''}
               </span>
               <span style={{ flex: '1 1 240px', color: 'var(--dim)' }}>{g.pick.cpu_name} + {g.pick.gpu_name}</span>
-              <span className="mono" style={{ fontWeight: 600 }}>{Math.round(g.pick.avg_fps)} FPS</span>
+              <span className="mono" style={{ fontWeight: 600 }}>{Math.round(g.pick.avg_fps)} FPS <span style={{ color: 'var(--dim)', fontWeight: 400, fontSize: 12 }}>· 1080p</span></span>
               <span className="mono" style={{ color: 'var(--dim)', minWidth: 90, textAlign: 'right' }}>{fmtR(g.pick.total_brl)}</span>
             </Link>
           ))}
