@@ -84,7 +84,29 @@ export type AdminSocialPost = {
   published_url: string | null
 }
 
-type Tab = 'overview' | 'content' | 'offers' | 'clips' | 'radar' | 'alerts' | 'visuals' | 'health'
+export type AdminTraffic = {
+  umami: {
+    configured: boolean
+    history_restored: boolean
+    period_7d: { visitors: number; visits: number; pageviews: number }
+    period_30d: { visitors: number; visits: number; pageviews: number }
+    top_pages_30d: Array<{ path: string; views: number }>
+    top_referrers_30d: Array<{ referrer: string; views: number }>
+    error: string | null
+  }
+  gsc: {
+    configured: boolean
+    clicks_7d: number | null
+    impressions_7d: number | null
+    clicks_28d: number | null
+    impressions_28d: number | null
+    indexed_pages: number | null
+    discovered_pages: number | null
+    updated_at: string | null
+  }
+}
+
+type Tab = 'overview' | 'traffic' | 'content' | 'offers' | 'clips' | 'radar' | 'alerts' | 'visuals' | 'health'
 
 const INTEGRATION_LABELS: Record<string, string> = {
   awin_api: 'Awin Publisher API (KaBuM!)',
@@ -95,10 +117,13 @@ const INTEGRATION_LABELS: Record<string, string> = {
   brevo_email: 'Brevo (Disparo de Alertas)',
   adsense: 'Google AdSense',
   visuals_review: 'Token de Revisão (/modelos)',
+  umami: 'Umami Analytics (self-hosted)',
+  gsc_api: 'Google Search Console API',
 }
 
 export default function AdminDashboard({
   overview,
+  traffic,
   offers,
   offersCoveredReal,
   offersTotalProducts,
@@ -116,6 +141,7 @@ export default function AdminDashboard({
   onLogout,
 }: {
   overview: AdminOverview
+  traffic: AdminTraffic
   offers: AdminOfferRow[]
   offersCoveredReal: number
   offersTotalProducts: number
@@ -140,6 +166,7 @@ export default function AdminDashboard({
 
   const tabs: Array<[Tab, string]> = [
     ['overview', 'Visão Geral & Funil'],
+    ['traffic', 'Tráfego'],
     ['content', `Conteúdo & Agenda (${socialPosts.filter((p) => p.status === 'pending').length})`],
     ['offers', `Ofertas (${offersCoveredReal}/${offersTotalProducts})`],
     ['clips', `Clipes (${overview.clips_pending})`],
@@ -283,6 +310,132 @@ export default function AdminDashboard({
                 Eventos de visita, Wizard, Peças e Upgrade são coletados sem cookies no Umami
                 (porta 3300 via túnel SSH na VPS). Meta de validação: <strong>500 cliques /go em 90 dias</strong>.
               </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Aba: Tráfego (Umami + Google Search Console) */}
+      {tab === 'traffic' && (
+        <div className="space-y-4">
+          <div className="card space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold">Umami — Tráfego próprio (sem cookies)</h2>
+              <span className="text-xs text-secondary">
+                {traffic.umami.configured
+                  ? traffic.umami.error
+                    ? `Erro de leitura: ${traffic.umami.error}`
+                    : 'Ativo · coleta automática via /u/script.js'
+                  : 'Não configurado na VPS'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-xs">
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Visitantes 7d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_7d.visitors}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Sessões 7d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_7d.visits}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Pageviews 7d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_7d.pageviews}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Visitantes 30d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_30d.visitors}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Sessões 30d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_30d.visits}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Pageviews 30d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.umami.period_30d.pageviews}</div>
+              </div>
+            </div>
+            {!traffic.umami.history_restored && (
+              <p className="text-xs text-secondary">
+                Histórico da VPS antiga não estava presente neste banco; medição de <code>reidofps.com.br</code> iniciada do zero em 21/12/2026.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="card space-y-2 text-xs">
+              <h3 className="text-sm font-semibold">Páginas mais vistas (30d)</h3>
+              {traffic.umami.top_pages_30d.length === 0 ? (
+                <p className="text-secondary">Sem pageviews registrados ainda.</p>
+              ) : (
+                <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+                  <tbody>
+                    {traffic.umami.top_pages_30d.map((p) => (
+                      <tr key={p.path} style={{ borderTop: '1px solid var(--line)' }}>
+                        <td className="py-1.5 font-mono">{p.path}</td>
+                        <td className="py-1.5 text-right num-mono font-semibold">{p.views}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="card space-y-2 text-xs">
+              <h3 className="text-sm font-semibold">Origens / Referrers (30d)</h3>
+              {traffic.umami.top_referrers_30d.length === 0 ? (
+                <p className="text-secondary">Sem origens registradas ainda.</p>
+              ) : (
+                <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+                  <tbody>
+                    {traffic.umami.top_referrers_30d.map((r) => (
+                      <tr key={r.referrer} style={{ borderTop: '1px solid var(--line)' }}>
+                        <td className="py-1.5">{r.referrer}</td>
+                        <td className="py-1.5 text-right num-mono font-semibold">{r.views}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+
+          <div className="card space-y-3 text-xs">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold">Google Search Console (API diária)</h2>
+              <span className="text-secondary">
+                {traffic.gsc.configured
+                  ? traffic.gsc.updated_at
+                    ? `Atualizado em ${traffic.gsc.updated_at}`
+                    : 'Credencial ativa · aguardando primeiro snapshot'
+                  : 'Pendente de credencial no .env da VPS (GSC_SERVICE_ACCOUNT_JSON)'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Cliques 7d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.clicks_7d ?? '—'}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Impressões 7d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.impressions_7d ?? '—'}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Cliques 28d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.clicks_28d ?? '—'}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Impressões 28d</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.impressions_28d ?? '—'}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Indexadas</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.indexed_pages ?? '—'}</div>
+              </div>
+              <div className="p-3 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div className="text-secondary">Descobertas</div>
+                <div className="num-mono text-xl font-bold mt-1">{traffic.gsc.discovered_pages ?? '—'}</div>
+              </div>
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import AdminDashboard, {
   type AdminOfferRow,
   type AdminOverview,
   type AdminSocialPost,
+  type AdminTraffic,
   type RadarRow,
 } from '@/components/AdminDashboard'
 
@@ -166,8 +167,9 @@ export default async function AdminPage() {
     )
   }
 
-  const [overview, offersResp, clips, radarResp, anomalies, alerts, socialPosts] = await Promise.all([
+  const [overview, traffic, offersResp, clips, radarResp, anomalies, alerts, socialPosts] = await Promise.all([
     adminFetch<AdminOverview>('/admin/overview', secret),
+    adminFetch<AdminTraffic>('/admin/traffic', secret),
     adminFetch<{ total_products: number; covered_real: number; rows: AdminOfferRow[] }>('/admin/offers', secret),
     adminFetch<AdminClip[]>('/admin/clips?status=pending', secret),
     adminFetch<{ items: RadarRow[] }>('/admin/radar?days=7', secret),
@@ -175,6 +177,28 @@ export default async function AdminPage() {
     adminFetch<AdminAlertRow[]>('/admin/alerts', secret),
     adminFetch<AdminSocialPost[]>('/admin/social', secret),
   ])
+
+  const safeTraffic: AdminTraffic = traffic ?? {
+    umami: {
+      configured: false,
+      history_restored: false,
+      period_7d: { visitors: 0, visits: 0, pageviews: 0 },
+      period_30d: { visitors: 0, visits: 0, pageviews: 0 },
+      top_pages_30d: [],
+      top_referrers_30d: [],
+      error: null,
+    },
+    gsc: {
+      configured: false,
+      clicks_7d: null,
+      impressions_7d: null,
+      clicks_28d: null,
+      impressions_28d: null,
+      indexed_pages: null,
+      discovered_pages: null,
+      updated_at: null,
+    },
+  }
 
   const safeOverview: AdminOverview = overview ?? {
     clicks_7d: 0,
@@ -194,6 +218,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       overview={safeOverview}
+      traffic={safeTraffic}
       offers={offersResp?.rows ?? []}
       offersCoveredReal={offersResp?.covered_real ?? 0}
       offersTotalProducts={offersResp?.total_products ?? 0}

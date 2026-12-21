@@ -143,6 +143,8 @@ async def admin_overview(
         "brevo_email": bool(os.environ.get("BREVO_API_KEY")),
         "adsense": bool(os.environ.get("ADSENSE_CLIENT")),
         "visuals_review": bool(os.environ.get("VISUALS_REVIEW_TOKEN")),
+        "umami": bool(os.environ.get("UMAMI_WEBSITE_ID") and os.environ.get("UMAMI_DB_PASSWORD")),
+        "gsc_api": bool(os.environ.get("GSC_SERVICE_ACCOUNT_JSON") or os.environ.get("GSC_CREDENTIALS_FILE")),
     }
 
     return {
@@ -550,3 +552,132 @@ async def admin_social_action(
     if res.rowcount == 0:
         raise HTTPException(status_code=404, detail="post not found")
     return {"id": post_id, "action": action}
+
+
+@router.get("/traffic")
+async def admin_traffic(_: None = Depends(_require_admin)) -> dict:
+    """Return Umami (7d/30d, top pages, top referrers) + GSC daily snapshot.
+
+    Never exposes credentials or secret values. When GSC API credentials are
+    absent, returns configured=False with null metrics (never fabricated data).
+    """
+    import json
+    from pathlib import Path
+
+    umami_wid = os.environ.get("UMAMI_WEBSITE_ID", "").strip()
+    umami_pw = os.environ.get("UMAMI_DB_PASSWORD", "").strip()
+    umami_host = os.environ.get("UMAMI_DB_HOST", "pcb_db").strip()
+    umami_port = int(os.environ.get("UMAMI_DB_PORT", "5432"))
+
+    umami: dict = {
+        "configured": bool(umami_wid and umami_pw),
+        "history_restored": False,
+        "period_7d": {"visitors": 0, "visits": 0, "pageviews": 0},
+        "period_30d": {"visitors": 0, "visits": 0, "pageviews": 0},
+        "top_pages_30d": [],
+        "top_referrers_30d": [],
+        "error": None,
+    }
+
+    if umami["configured"]:
+        import asyncpg
+
+        conn = None
+        try:
+            conn = await asyncpg.connect(
+                user="umami",
+                password=umami_pw,
+                database="umami",
+                host=umami_host,
+                port=umami_port,
+                timeout=5,
+            )
+            r7 = await conn.fetchrow(
+                "SELECT "
+                "COUNT(DISTINCT session_id) AS visitors, "
+                "COUNT(DISTINCT visit_id) AS visits, "
+                "COUNT(*) AS pageviews "
+                "FROM website_event "
+                "WHERE website_id = $1::uuid AND event_type = 1 "
+                "AND created_at >= now() - interval '7 days'",
+                umami_wid,
+            )
+            r30 = await conn.fetchrow(
+                "SELECT "
+                "COUNT(DISTINCT session_id) AS visitors, "
+                "COUNT(DISTINCT visit_id) AS visits, "
+                "COUNT(*) AS pageviews "
+                "FROM website_event "
+                "WHERE website_id = $1::uuid AND event_type = 1 "
+                "AND created_at >= now() - interval '30 days'",
+                umami_wid,
+            )
+            pages = await conn.fetch(
+                "SELECT url_path AS path, COUNT(*) AS views "
+                "FROM website_event "
+                "WHERE website_id = $1::uuid AND event_type = 1 "
+                "AND created_at >= now() - interval '30 days' "
+                "GROUP BY url_path ORDER BY views DESC LIMIT 10",
+                umami_wid,
+            )
+            refs = await conn.fetch(
+                "SELECT COALESCE(NULLIF(referrer_domain, ''), 'Direto') AS referrer, COUNT(*) AS views "
+                "FROM website_event "
+                "WHERE website_id = $1::uuid AND event_type = 1 "
+                "AND created_at >= now() - interval '30 days' "
+                "GROUP BY referrer ORDER BY views DESC LIMIT 10",
+                umami_wid,
+            )
+            if r7:
+                umami["period_7d"] = {
+                    "visitors": int(r7["visitors"] or 0),
+                    "visits": int(r7["visits"] or 0),
+                    "pageviews": int(r7["pageviews"] or 0),
+                }
+            if r30:
+                umami["period_30d"] = {
+                    "visitors": int(r30["visitors"] or 0),
+                    "visits": int(r30["visits"] or 0),
+                    "pageviews": int(r30["pageviews"] or 0),
+                }
+            umami["top_pages_30d"] = [{"path": r["path"], "views": int(r["views"])} for r in pages]
+            umami["top_referrers_30d"] = [{"referrer": r["referrer"], "views": int(r["views"])} for r in refs]
+        except Exception as exc:  # noqa: BLE001
+            umami["error"] = exc.__class__.__name__
+        finally:
+            if conn is not None:
+                await conn.close()
+
+    gsc_configured = bool(
+        os.environ.get("GSC_SERVICE_ACCOUNT_JSON", "").strip()
+        or os.environ.get("GSC_CREDENTIALS_FILE", "").strip()
+    )
+    gsc: dict = {
+        "configured": gsc_configured,
+        "clicks_7d": None,
+        "impressions_7d": None,
+        "clicks_28d": None,
+        "impressions_28d": None,
+        "indexed_pages": None,
+        "discovered_pages": None,
+        "updated_at": None,
+    }
+    snap_path = Path(os.environ.get("GSC_SNAPSHOT_PATH", "/app/data/gsc_summary.json"))
+    if snap_path.is_file():
+        try:
+            snap = json.loads(snap_path.read_text(encoding="utf-8"))
+            for k in (
+                "clicks_7d",
+                "impressions_7d",
+                "clicks_28d",
+                "impressions_28d",
+                "indexed_pages",
+                "discovered_pages",
+                "updated_at",
+            ):
+                if k in snap:
+                    gsc[k] = snap[k]
+        except Exception:  # noqa: BLE001
+            pass
+
+    return {"umami": umami, "gsc": gsc}
