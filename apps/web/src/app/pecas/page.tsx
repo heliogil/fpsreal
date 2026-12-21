@@ -110,6 +110,11 @@ export default async function PecasPage() {
           pelo motor. Os preços abaixo são <strong>de amostra</strong> — serão substituídos
           pelos feeds oficiais de afiliado sem mudar o pipeline.
         </p>
+        <p className="text-xs mt-3">
+          <a href="/upgrade" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>
+            Já tem PC e quer simular upgrade por peça (GPU, CPU, SSD ou RAM)? Abrir comparador →
+          </a>
+        </p>
       </section>
 
       {/* Tronos por faixa (preços de amostra) */}

@@ -114,6 +114,11 @@ export default function MeuPcPage() {
           e dizemos o upgrade — de GPU <em>ou</em> de CPU — que rende <strong>mais FPS por real</strong>.
           FPS é estimativa, não medição.
         </p>
+        <p className="text-xs mt-3">
+          <a href="/upgrade" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>
+            Quer comparar GPU, CPU, SSD e RAM separadamente em % e FPS? Abrir comparador de upgrade →
+          </a>
+        </p>
       </section>
 
       <form onSubmit={run} className="card mb-8" style={{ maxWidth: 640, margin: '0 auto 32px' }}>

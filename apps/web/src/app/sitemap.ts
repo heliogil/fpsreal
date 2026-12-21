@@ -11,6 +11,7 @@ const STATIC_LASTMOD = {
   wizard:      new Date('2026-11-18T23:23:54-03:00'),
   meuPc:       new Date('2026-11-18T23:23:54-03:00'),
   vs:          new Date('2026-12-20T03:30:21+01:00'),
+  upgrade:     new Date('2026-12-21T20:35:00-03:00'),
   comoMedimos: new Date('2026-11-19T14:16:41-03:00'),
   vsDetail:    new Date('2026-12-20T03:30:21+01:00'),
 } as const
@@ -21,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/pecas`,        lastModified: STATIC_LASTMOD.pecas,       changeFrequency: 'daily',   priority: 0.8 },
     { url: `${BASE}/wizard`,       lastModified: STATIC_LASTMOD.wizard,      changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/meu-pc`,       lastModified: STATIC_LASTMOD.meuPc,       changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/upgrade`,      lastModified: STATIC_LASTMOD.upgrade,     changeFrequency: 'weekly',  priority: 0.8 },
     { url: `${BASE}/vs`,           lastModified: STATIC_LASTMOD.vs,          changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${BASE}/como-medimos`, lastModified: STATIC_LASTMOD.comoMedimos, changeFrequency: 'monthly', priority: 0.5 },
   ]
