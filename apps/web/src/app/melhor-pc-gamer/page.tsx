@@ -59,8 +59,7 @@ export default async function MelhorPcIndex() {
         </div>
       )}
       <p style={{ fontSize: 12.5, color: 'var(--dim2)', marginTop: 14, lineHeight: 1.6 }}>
-        FPS médio em Valorant, CS2, Fortnite e GTA V em 1080p (estimativa) · faixas com a mesma build estão juntas ·
-        preços de amostra até entrarem os feeds das lojas ·{' '}
+        FPS médio em Valorant, CS2, Fortnite e GTA V em 1080p (estimativa) · faixas com a mesma build estão juntas ·{' '}
         <Link href="/como-medimos" style={{ color: 'var(--accent-2)' }}>como medimos →</Link>
       </p>
     </main>

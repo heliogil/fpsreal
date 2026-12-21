@@ -4,26 +4,37 @@ import { budgetSlug, getBudgetPicks, groupPicks } from '@/lib/melhor'
 const BASE = 'https://reidofps.com.br'
 const API  = process.env.PCB_API_INTERNAL || 'http://pcb_api:8100'
 
+// Datas reais do último commit de cada rota estática / comparativo /vs
+const STATIC_LASTMOD = {
+  home:        new Date('2026-12-20T03:30:21+01:00'),
+  pecas:       new Date('2026-12-20T03:30:21+01:00'),
+  wizard:      new Date('2026-11-18T23:23:54-03:00'),
+  meuPc:       new Date('2026-11-18T23:23:54-03:00'),
+  vs:          new Date('2026-12-20T03:30:21+01:00'),
+  comoMedimos: new Date('2026-11-19T14:16:41-03:00'),
+  vsDetail:    new Date('2026-12-20T03:30:21+01:00'),
+} as const
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const statics: MetadataRoute.Sitemap = [
-    { url: BASE,                   lastModified: new Date(), changeFrequency: 'daily',   priority: 1.0 },
-    { url: `${BASE}/pecas`,        lastModified: new Date(), changeFrequency: 'daily',   priority: 0.8 },
-    { url: `${BASE}/wizard`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE}/meu-pc`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE}/vs`,           lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
-    { url: `${BASE}/como-medimos`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    { url: BASE,                   lastModified: STATIC_LASTMOD.home,        changeFrequency: 'daily',   priority: 1.0 },
+    { url: `${BASE}/pecas`,        lastModified: STATIC_LASTMOD.pecas,       changeFrequency: 'daily',   priority: 0.8 },
+    { url: `${BASE}/wizard`,       lastModified: STATIC_LASTMOD.wizard,      changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/meu-pc`,       lastModified: STATIC_LASTMOD.meuPc,       changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/vs`,           lastModified: STATIC_LASTMOD.vs,          changeFrequency: 'weekly',  priority: 0.7 },
+    { url: `${BASE}/como-medimos`, lastModified: STATIC_LASTMOD.comoMedimos, changeFrequency: 'monthly', priority: 0.5 },
   ]
 
   let buildEntries: MetadataRoute.Sitemap = []
   try {
     const r = await fetch(`${API}/builds/`, { cache: 'no-store', signal: AbortSignal.timeout(3000) })
     if (r.ok) {
-      const builds = (await r.json()) as Array<{ slug: string; is_active: boolean }>
+      const builds = (await r.json()) as Array<{ slug: string; is_active: boolean; crowned_at?: string | null }>
       buildEntries = builds
         .filter((b) => b.is_active)
         .map((b) => ({
           url: `${BASE}/build/${b.slug}`,
-          lastModified: new Date(),
+          ...(b.crowned_at ? { lastModified: new Date(b.crowned_at) } : {}),
           changeFrequency: 'daily' as const,
           priority: 0.9,
         }))
@@ -31,16 +42,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch { /* API indisponível no build — sitemap sem build entries */ }
 
   // "Melhor PC gamer até R$ X": só a página canónica de cada grupo de
-  // orçamentos com a mesma build (as outras apontam para ela)
+  // orçamentos com a mesma build (as outras apontam para ela).
+  // Usa computed_at real gravado pelo job diário best_by_budget.
   let melhorEntries: MetadataRoute.Sitemap = []
   try {
     const groups = groupPicks(await getBudgetPicks())
     if (groups.length) {
+      const hubDate = groups
+        .map((g) => (g.pick.computed_at ? new Date(g.pick.computed_at) : null))
+        .filter((d): d is Date => d !== null && !Number.isNaN(d.getTime()))
+        .sort((a, b) => b.getTime() - a.getTime())[0]
+
       melhorEntries = [
-        { url: `${BASE}/melhor-pc-gamer`, lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.9 },
+        {
+          url: `${BASE}/melhor-pc-gamer`,
+          ...(hubDate ? { lastModified: hubDate } : {}),
+          changeFrequency: 'daily' as const,
+          priority: 0.9,
+        },
         ...groups.map((g) => ({
           url: `${BASE}/melhor-pc-gamer/${budgetSlug(g.from)}`,
-          lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.8,
+          ...(g.pick.computed_at ? { lastModified: new Date(g.pick.computed_at) } : {}),
+          changeFrequency: 'daily' as const,
+          priority: 0.8,
         })),
       ]
     }
@@ -61,7 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]
   const vsEntries: MetadataRoute.Sitemap = vsPairs.map(([a, b]) => ({
     url: `${BASE}/vs/${a}/${b}`,
-    lastModified: new Date(),
+    lastModified: STATIC_LASTMOD.vsDetail,
     changeFrequency: 'weekly',
     priority: 0.7,
   }))
