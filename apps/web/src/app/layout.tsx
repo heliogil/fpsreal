@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Syne, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google'
 import './globals.css'
 import Script from 'next/script'
@@ -16,11 +16,23 @@ const syne = Syne({ subsets: ['latin'], weight: ['800'], variable: '--font-syne'
 const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' })
 const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-plex-mono', display: 'swap' })
 
+export const viewport: Viewport = {
+  themeColor: '#C9A24B',
+}
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://reidofps.com.br'),
   title: 'Rei do FPS — o melhor R$ por FPS hoje, medido contra o Rei',
   description:
     'Comparador brasileiro de PCs gamer. Com seu orçamento e seus jogos, o melhor R$ por FPS hoje — e cada build medida contra o Rei. A gente não inventa FPS: toda métrica com fonte, data e banda de confiança.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
 }
 
 /** Crown mark — símbolo da marca (o motor Harpia roda nos bastidores). */

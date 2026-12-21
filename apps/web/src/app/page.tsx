@@ -19,11 +19,21 @@ export const metadata: Metadata = {
     siteName: 'Rei do FPS',
     locale: 'pt_BR',
     type: 'website',
+    images: [
+      {
+        url: 'https://reidofps.com.br/og-home.png',
+        width: 1200,
+        height: 630,
+        type: 'image/png',
+        alt: 'Rei do FPS — O PC com mais FPS pelo seu dinheiro',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Rei do FPS',
     description: 'Melhor FPS pelo seu dinheiro. Builds curadas para o mercado brasileiro.',
+    images: ['https://reidofps.com.br/og-home.png'],
   },
 }
 
@@ -105,8 +115,40 @@ export default async function HomePage() {
     border: '1px solid var(--line)', background: 'color-mix(in srgb, var(--card) 80%, transparent)', color: 'var(--text)',
   }
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': 'https://reidofps.com.br/#organization',
+        name: 'Rei do FPS',
+        url: 'https://reidofps.com.br',
+        logo: {
+          '@type': 'ImageObject',
+          url: 'https://reidofps.com.br/icon-512.png',
+          width: 512,
+          height: 512,
+        },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': 'https://reidofps.com.br/#website',
+        name: 'Rei do FPS',
+        url: 'https://reidofps.com.br',
+        inLanguage: 'pt-BR',
+        publisher: {
+          '@id': 'https://reidofps.com.br/#organization',
+        },
+      },
+    ],
+  }
+
   return (
     <main>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* ============ HERÓI: o gabinete do Rei é o protagonista ============ */}
       <section className="hero-grid home-hero" style={{ position: 'relative', overflow: 'hidden', alignItems: 'center' }}>
         <div style={{ position: 'relative', minWidth: 0, zIndex: 1 }}>
