@@ -10,6 +10,13 @@ export type CatalogOffer = {
   is_available: boolean
 }
 
+export type AmazonLink = {
+  url: string
+  label: string
+  position: 'below_primary' | 'normal' | string
+  link_only: boolean
+}
+
 export type CatalogPart = {
   id: number
   sku: string
@@ -18,6 +25,8 @@ export type CatalogPart = {
   brand: string | null
   specs: Record<string, unknown>
   cheapest_offer?: CatalogOffer | null
+  offer_label?: string | null
+  amazon_link?: AmazonLink | null
 }
 
 type FpsMap = Record<number, Record<string, number>>
@@ -88,22 +97,48 @@ function isAwin(o: CatalogOffer): boolean {
 
 function OfferCell({ part }: { part: CatalogPart }) {
   const o = validOffer(part)
-  if (!o) {
+  const amz = part.amazon_link
+  const label = part.offer_label || 'Menor oferta'
+
+  if (!o && !amz) {
     return <span className="mono text-xs" style={{ color: 'var(--dim2)' }}>sem oferta ativa</span>
   }
-  const href = o.affiliate_url || o.url
+  const href = o ? o.affiliate_url || o.url : null
   return (
     <div className="flex flex-col items-end gap-1">
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer nofollow sponsored"
-        className="btn mono text-xs font-bold whitespace-nowrap px-3 py-1.5 rounded-lg"
-        style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
-      >
-        {fmtBrl(o.price_brl)} · {storeLabel(o)} →
-      </a>
-      {isAwin(o) && (
+      {o && href && (
+        <>
+          <span className="mono text-[10px]" style={{ color: label === 'Oportunidade sugerida' ? 'var(--accent-2)' : 'var(--dim2)' }}>
+            {label}
+          </span>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow sponsored"
+            className="btn mono text-xs font-bold whitespace-nowrap px-3 py-1.5 rounded-lg"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
+          >
+            {fmtBrl(o.price_brl)} · {storeLabel(o)} →
+          </a>
+        </>
+      )}
+      {amz && (
+        <a
+          href={amz.url}
+          target="_blank"
+          rel="noopener noreferrer nofollow sponsored"
+          className="btn mono text-[11px] font-semibold whitespace-nowrap px-3 py-1.5 rounded-lg"
+          style={{
+            background: 'var(--bg-2)',
+            color: 'var(--strong)',
+            border: `1px solid ${amz.position === 'below_primary' ? 'var(--accent-dim)' : 'var(--line)'}`,
+            textDecoration: 'none',
+          }}
+        >
+          Ver preço na Amazon →
+        </a>
+      )}
+      {o && isAwin(o) && (
         <a
           href={o.url}
           target="_blank"

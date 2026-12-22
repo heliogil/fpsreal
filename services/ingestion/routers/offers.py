@@ -31,7 +31,43 @@ def _merchant(m: Merchant) -> dict:
     }
 
 
+def _amazon_link_payload(offer: Offer, position: str) -> dict:
+    """Payload público link-only para Amazon: NUNCA inclui preço, estoque,
+    imagem salva ou avaliação (Políticas do Programa de Associados Amazon)."""
+    return {
+        "url": offer.affiliate_url or offer.url,
+        "label": "Ver preço na Amazon",
+        "position": position,  # "below_primary" | "normal"
+        "link_only": True,
+    }
+
+
+def _compute_amazon_positioning(
+    best_public_price: Optional[float],
+    amazon_internal_price: Optional[float],
+) -> tuple[str, str]:
+    """Regra 2b (decisão do Hélio, 22/12/2026):
+    Usa o preço interno da Amazon SOMENTE para decidir posição — nunca é exposto.
+    Retorna `(offer_label_para_segunda_oferta, amazon_position)`.
+    """
+    if amazon_internal_price is not None and (
+        best_public_price is None or amazon_internal_price < best_public_price
+    ):
+        return ("Oportunidade sugerida", "below_primary")
+    return ("Menor oferta", "normal")
+
+
 def _offer_with_merchant(o: Offer, m: Merchant) -> dict:
+    if (m.slug or "").lower() == "amazon":
+        return {
+            "id": o.id,
+            "variant_id": o.variant_id,
+            "merchant_id": o.merchant_id,
+            "link_only": True,
+            "label": "Ver preço na Amazon",
+            "url": o.affiliate_url or o.url,
+            "merchant": _merchant(m),
+        }
     return {
         "id": o.id,
         "variant_id": o.variant_id,
@@ -50,15 +86,39 @@ async def list_offers(
     variant: int = Query(..., description="Variant id"),
     db: AsyncSession = Depends(get_db),
 ):
-    """All available offers for a variant, joined with merchant."""
+    """All available non-Amazon offers ordered by price, plus link-only Amazon (regra 2b)."""
     stmt = (
         select(Offer, Merchant)
         .join(Merchant, Merchant.id == Offer.merchant_id)
         .where(Offer.variant_id == variant, Offer.is_available.is_(True))
-        .order_by(Offer.price_brl.asc())
     )
     rows = (await db.execute(stmt)).all()
-    return [_offer_with_merchant(o, m) for o, m in rows]
+    public_rows = sorted(
+        [(o, m) for o, m in rows if (m.slug or "").lower() != "amazon"],
+        key=lambda x: float(x[0].price_brl),
+    )
+    amazon_rows = [(o, m) for o, m in rows if (m.slug or "").lower() == "amazon"]
+
+    best_public_price = float(public_rows[0][0].price_brl) if public_rows else None
+    amz_internal = min((float(o.price_brl) for o, _ in amazon_rows), default=None)
+    offer_label, amz_pos = _compute_amazon_positioning(best_public_price, amz_internal)
+
+    out = []
+    for idx, (o, m) in enumerate(public_rows):
+        item = _offer_with_merchant(o, m)
+        if idx == 0:
+            item["offer_label"] = offer_label
+        out.append(item)
+
+    if amazon_rows:
+        amz_o, amz_m = amazon_rows[0]
+        amz_item = _offer_with_merchant(amz_o, amz_m)
+        amz_item["position"] = amz_pos
+        if amz_pos == "below_primary" and out:
+            out.insert(1, amz_item)
+        else:
+            out.append(amz_item)
+    return out
 
 
 @router.get("/best", response_model=None)
@@ -66,20 +126,30 @@ async def best_offer(
     product: int = Query(..., description="Product id"),
     db: AsyncSession = Depends(get_db),
 ):
-    """Cheapest available offer across all variants of a product."""
+    """Cheapest available non-Amazon offer across all variants of a product.
+    Amazon is strictly link-only and NEVER wins best_offer or leaks price."""
     stmt = (
         select(Offer, Merchant)
         .join(Merchant, Merchant.id == Offer.merchant_id)
         .join(Variant, Variant.id == Offer.variant_id)
         .where(Variant.product_id == product, Offer.is_available.is_(True))
-        .order_by(Offer.price_brl.asc())
-        .limit(1)
     )
-    row = (await db.execute(stmt)).first()
-    if row is None:
+    rows = (await db.execute(stmt)).all()
+    public_rows = sorted(
+        [(o, m) for o, m in rows if (m.slug or "").lower() != "amazon"],
+        key=lambda x: float(x[0].price_brl),
+    )
+    if not public_rows:
         return None
-    o, m = row
-    return _offer_with_merchant(o, m)
+    amazon_rows = [(o, m) for o, m in rows if (m.slug or "").lower() == "amazon"]
+    o, m = public_rows[0]
+    amz_internal = min((float(ao.price_brl) for ao, _ in amazon_rows), default=None)
+    offer_label, amz_pos = _compute_amazon_positioning(float(o.price_brl), amz_internal)
+    payload = _offer_with_merchant(o, m)
+    payload["offer_label"] = offer_label
+    if amazon_rows:
+        payload["amazon_link"] = _amazon_link_payload(amazon_rows[0][0], amz_pos)
+    return payload
 
 
 @router.get("/{offer_id}/history", response_model=None)

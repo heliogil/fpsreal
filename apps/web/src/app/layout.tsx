@@ -106,6 +106,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 🤝 Alguns links são de afiliado — se você comprar por eles, a gente ganha comissão da loja.
                 O preço para você <strong style={{ color: 'var(--dim)' }}>não muda</strong>, e isso nunca reordena o ranking.
                 <br />
+                <strong style={{ color: 'var(--text)' }}>
+                  Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas.
+                </strong>
+                <br />
                 <a href="/melhor-pc-gamer" style={{ color: 'inherit', textDecoration: 'underline' }}>PC por orçamento</a>
                 {' · '}
                 <a href="/como-medimos" style={{ color: 'inherit', textDecoration: 'underline' }}>Como medimos o FPS</a>

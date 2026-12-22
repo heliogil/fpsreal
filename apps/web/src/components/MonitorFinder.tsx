@@ -419,19 +419,29 @@ export default function MonitorFinder({
 
               {prof.offers.length > 0 ? (
                 <div className="flex flex-col gap-2">
-                  {prof.offers.map((o) => (
-                    <a
-                      key={o.name}
-                      href={o.affiliate_url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow sponsored"
-                      className="btn flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg"
-                      style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
-                    >
-                      <span className="text-xs font-bold">{o.name}</span>
-                      <span className="mono text-xs font-bold whitespace-nowrap">{fmtBrl(o.price_brl)} · {o.store} →</span>
-                    </a>
-                  ))}
+                  {prof.offers.map((o) => {
+                    const isAmz = o.link_only || o.store.toLowerCase().includes('amazon')
+                    return (
+                      <a
+                        key={o.name}
+                        href={o.affiliate_url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow sponsored"
+                        className="btn flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg"
+                        style={{
+                          background: isAmz ? 'var(--bg-2)' : 'var(--accent)',
+                          color: isAmz ? 'var(--strong)' : 'var(--accent-ink)',
+                          border: isAmz ? '1px solid var(--accent-dim)' : '1px solid var(--accent)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <span className="text-xs font-bold">{o.name}</span>
+                        <span className="mono text-xs font-bold whitespace-nowrap">
+                          {isAmz ? 'Ver preço na Amazon →' : `${o.price_brl ? fmtBrl(o.price_brl) : ''} · ${o.store} →`}
+                        </span>
+                      </a>
+                    )
+                  })}
                 </div>
               ) : (
                 <div

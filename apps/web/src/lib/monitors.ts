@@ -16,11 +16,13 @@ export type MonitorProfileKey =
 
 export type MonitorAffiliateOffer = {
   name: string
-  specs: string
-  price_brl: number
+  specs?: string
+  price_brl?: number
   store: string
   affiliate_url: string
   direct_url?: string
+  /** Ofertas Amazon devem ser sempre link-only (sem preço/imagem/avaliação). */
+  link_only?: boolean
 }
 
 export type MonitorProfile = {

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from deps import get_db
-from models import Offer, Product, Variant
+from models import Merchant, Offer, Product, Variant
 
 router = APIRouter(tags=["products"])
 
@@ -30,6 +30,14 @@ class OfferSummary(BaseModel):
         from_attributes = True
 
 
+class AmazonLinkOut(BaseModel):
+    """Link-only Amazon payload: NEVER includes price, stock, image, or rating."""
+    url: str
+    label: str = "Ver preço na Amazon"
+    position: str = "normal"  # "below_primary" | "normal"
+    link_only: bool = True
+
+
 class ProductOut(BaseModel):
     id: int
     sku: str
@@ -41,6 +49,8 @@ class ProductOut(BaseModel):
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
     cheapest_offer: Optional[OfferSummary] = None
+    offer_label: Optional[str] = None
+    amazon_link: Optional[AmazonLinkOut] = None
 
     class Config:
         from_attributes = True
@@ -71,7 +81,7 @@ async def list_products(
     products = result.scalars().unique().all()
 
     out: List[ProductOut] = []
-    cheapest_map = await _cheapest_offers_by_product(db, [p.id for p in products])
+    cheapest_map, amz_map, label_map = await _cheapest_offers_by_product(db, [p.id for p in products])
     for p in products:
         cheapest = cheapest_map.get(p.id)
         out.append(
@@ -86,6 +96,8 @@ async def list_products(
                 created_at=p.created_at.isoformat() if p.created_at else None,
                 updated_at=p.updated_at.isoformat() if p.updated_at else None,
                 cheapest_offer=cheapest,
+                offer_label=label_map.get(p.id),
+                amazon_link=amz_map.get(p.id),
             )
         )
     return out
@@ -93,11 +105,11 @@ async def list_products(
 
 @router.get("/{product_id}", response_model=ProductOut)
 async def get_product(product_id: int, db: AsyncSession = Depends(get_db)) -> ProductOut:
-    """Fetch a single product by id, with its cheapest available offer."""
+    """Fetch a single product by id, with its cheapest available non-Amazon offer."""
     product = await db.get(Product, product_id)
     if product is None:
         raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
-    cheapest = await _cheapest_offer(db, product_id)
+    cheapest_map, amz_map, label_map = await _cheapest_offers_by_product(db, [product_id])
     return ProductOut(
         id=product.id,
         sku=product.sku,
@@ -108,36 +120,65 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)) -> Pr
         is_active=product.is_active,
         created_at=product.created_at.isoformat() if product.created_at else None,
         updated_at=product.updated_at.isoformat() if product.updated_at else None,
-        cheapest_offer=cheapest,
+        cheapest_offer=cheapest_map.get(product_id),
+        offer_label=label_map.get(product_id),
+        amazon_link=amz_map.get(product_id),
     )
 
 
 async def _cheapest_offers_by_product(
     db: AsyncSession, product_ids: List[int]
-) -> dict[int, OfferSummary]:
-    """Return the cheapest *available* offer per product_id in a single query."""
+) -> tuple[dict[int, OfferSummary], dict[int, AmazonLinkOut], dict[int, str]]:
+    """Return cheapest non-Amazon offer per product_id + link-only Amazon positioning.
+    Amazon price is strictly internal (regra 2b) and NEVER serialized publicly."""
     if not product_ids:
-        return {}
+        return {}, {}, {}
     stmt = (
-        select(Variant.product_id, Offer)
+        select(Variant.product_id, Offer, Merchant.slug)
         .join(Variant, Variant.id == Offer.variant_id)
+        .join(Merchant, Merchant.id == Offer.merchant_id)
         .where(Variant.product_id.in_(product_ids), Offer.is_available.is_(True))
         .order_by(Variant.product_id.asc(), Offer.price_brl.asc())
     )
     rows = (await db.execute(stmt)).all()
-    out: dict[int, OfferSummary] = {}
-    for pid, offer in rows:
-        if pid not in out:
-            out[pid] = OfferSummary(
+    cheapest_out: dict[int, OfferSummary] = {}
+    amz_internal_price: dict[int, float] = {}
+    amz_url: dict[int, str] = {}
+
+    for pid, offer, mslug in rows:
+        if (mslug or "").lower() == "amazon":
+            if pid not in amz_internal_price:
+                amz_internal_price[pid] = float(offer.price_brl)
+                amz_url[pid] = offer.affiliate_url or offer.url
+            continue
+        if pid not in cheapest_out:
+            cheapest_out[pid] = OfferSummary(
                 merchant_id=offer.merchant_id,
                 price_brl=float(offer.price_brl),
                 url=offer.url,
                 affiliate_url=offer.affiliate_url,
                 is_available=offer.is_available,
             )
-    return out
+
+    amz_out: dict[int, AmazonLinkOut] = {}
+    label_out: dict[int, str] = {}
+    for pid in product_ids:
+        pub = cheapest_out.get(pid)
+        amz_p = amz_internal_price.get(pid)
+        if amz_p is not None and (pub is None or amz_p < pub.price_brl):
+            amz_out[pid] = AmazonLinkOut(url=amz_url[pid], label="Ver preço na Amazon", position="below_primary", link_only=True)
+            if pub is not None:
+                label_out[pid] = "Oportunidade sugerida"
+        else:
+            if amz_p is not None:
+                amz_out[pid] = AmazonLinkOut(url=amz_url[pid], label="Ver preço na Amazon", position="normal", link_only=True)
+            if pub is not None:
+                label_out[pid] = "Menor oferta"
+
+    return cheapest_out, amz_out, label_out
 
 
 async def _cheapest_offer(db: AsyncSession, product_id: int) -> Optional[OfferSummary]:
-    """Return the cheapest *available* offer for a product, across all variants."""
-    return (await _cheapest_offers_by_product(db, [product_id])).get(product_id)
+    """Return the cheapest *available* non-Amazon offer for a product."""
+    cheapest_map, _, _ = await _cheapest_offers_by_product(db, [product_id])
+    return cheapest_map.get(product_id)

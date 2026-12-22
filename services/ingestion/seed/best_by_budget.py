@@ -65,6 +65,7 @@ def _load(cur) -> List[Pair]:
     cur.execute("""SELECT p.id, p.sku, p.name, p.category, p.specs, MIN(o.price_brl)
                    FROM products p JOIN variants v ON v.product_id=p.id
                    JOIN offers o ON o.variant_id=v.id AND o.is_available
+                   JOIN merchants m ON m.id=o.merchant_id AND m.slug <> 'amazon'
                    WHERE p.is_active GROUP BY p.id""")
     by_cat: Dict[str, List[dict]] = {}
     for pid, sku, name, cat, specs, price in cur.fetchall():
