@@ -360,10 +360,18 @@ async def estimate_interior(body: InteriorRequest, db: AsyncSession = Depends(ge
 
         board_top = mobo["y"] + mobo_h
         # socket da CPU: ~95 mm abaixo do topo do board, ~150 mm da traseira
+        # Dimensões reais do pacote/IHS no plano da placa-mãe:
+        # AM4/AM5 ≈ 40×40 mm; LGA1700/LGA1851 ≈ 37.5×45 mm.
+        # (antes usava w=44, h=10 — faixa fina herdada do 2D)
+        cpu_sock = str(cps.get("socket") or "").upper()
+        if "1700" in cpu_sock or "1851" in cpu_sock:
+            sock_w, sock_h = 37.5, 45.0
+        else:
+            sock_w, sock_h = 40.0, 40.0
         sock_cx = mobo["x"] + mobo_w - 150.0
         sock_cy = board_top - 95.0
-        placements.append({"part": "cpu_socket", "x": sock_cx - 22, "y": sock_cy - 5, "w": 44.0, "h": 10.0,
-                           "source": "form_factor_default"})
+        placements.append({"part": "cpu_socket", "x": sock_cx - sock_w / 2, "y": sock_cy - sock_h / 2,
+                           "w": sock_w, "h": sock_h, "source": "form_factor_default"})
 
         if cooler is not None:
             if is_aio:
