@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { cached } from '@/lib/server-cache'
+import { getLiveCases, getLiveInterior } from '@/lib/live-server'
 import SystemBuilder, { type BuilderProduct } from '@/components/builder/SystemBuilder'
 
 export const metadata: Metadata = {
@@ -94,6 +95,16 @@ export default async function MontarPage(props: {
     cooler: fromQuery('cooler') ?? pickDefault(catalog.cooler),
   }
 
+  const initialComponents: Record<string, number> = {}
+  for (const [k, v] of Object.entries(initialSelection)) {
+    if (v) initialComponents[`${k}_id`] = v
+  }
+
+  const [initialInterior, caseOptions] = await Promise.all([
+    Object.keys(initialComponents).length > 0 ? getLiveInterior(initialComponents) : Promise.resolve(null),
+    getLiveCases(),
+  ])
+
   const initialFps: Record<string, Record<number, Record<string, number>>> = {}
   if (initialSelection.cpu) {
     const bulk = await jget<Record<string, Record<string, number>>>(
@@ -106,17 +117,17 @@ export default async function MontarPage(props: {
   }
 
   return (
-    <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(28px,4vw,44px) clamp(16px,4vw,40px)' }}>
-      <section className="mb-7">
+    <main style={{ maxWidth: 1360, margin: '0 auto', padding: 'clamp(24px,4vw,40px) clamp(16px,4vw,40px)' }}>
+      <section className="mb-6">
         <div className="mono text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--accent)' }}>
-          ● system builder interativo
+          ● system builder 3D + fluxo de ar ao vivo
         </div>
         <h1 className="disp" style={{ fontSize: 'clamp(28px,4.4vw,42px)', lineHeight: 1.08, margin: '0 0 10px', color: 'var(--strong)' }}>
-          Monte e personalize seu PC
+          Monte e personalize seu PC em 3D
         </h1>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 680, margin: 0 }}>
-          Troque qualquer peça sem sair da página — prefere AMD, NVIDIA ou Intel? Compare o ganho em{' '}
-          <strong>% e FPS estimado</strong>, verifique compatibilidade e consumo em tempo real e compartilhe o link da sua build.
+        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 720, margin: 0 }}>
+          Troque qualquer peça sem sair da página e veja em tempo real o <strong>gabinete em 3D</strong>, o{' '}
+          <strong>fluxo de ar interno</strong>, a compatibilidade, o consumo em watts e o <strong>custo por FPS</strong>.
         </p>
       </section>
 
@@ -125,6 +136,8 @@ export default async function MontarPage(props: {
         initialSelection={initialSelection}
         initialRes={initialRes}
         initialFps={initialFps}
+        initialInterior={initialInterior}
+        caseOptions={caseOptions}
       />
 
       <p className="text-xs mt-6" style={{ color: 'var(--dim2)', lineHeight: 1.6 }}>

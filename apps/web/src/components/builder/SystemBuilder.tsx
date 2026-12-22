@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { partSpecsSummary } from '@/lib/labels'
+import type { LiveCaseOption, LiveInterior, LiveProduct } from '@/lib/live-server'
+import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
 
 export type BuilderOffer = {
   merchant_id: number
@@ -83,16 +85,22 @@ export default function SystemBuilder({
   initialSelection,
   initialRes,
   initialFps,
+  initialInterior,
+  caseOptions,
 }: {
   catalog: Record<SlotKey, BuilderProduct[]>
   initialSelection: Record<SlotKey, number | null>
   initialRes: Res
   initialFps: Record<string, FpsByGpu>
+  initialInterior: LiveInterior | null
+  caseOptions: LiveCaseOption[]
 }) {
   const [sel, setSel] = useState<Record<SlotKey, number | null>>(initialSelection)
   const [res, setRes] = useState<Res>(initialRes)
   const [fpsCache, setFpsCache] = useState<Record<string, FpsByGpu>>(initialFps)
   const [compat, setCompat] = useState<CompatResult | null>(null)
+  const [interior, setInterior] = useState<LiveInterior | null>(initialInterior)
+  const [interiorLoading, setInteriorLoading] = useState(false)
   const [showCompat, setShowCompat] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -196,6 +204,60 @@ export default function SystemBuilder({
       .catch(() => {})
     return () => { active = false }
   }, [sel, apiBase])
+
+  // Atualiza o visualizador 3D + fluxo de ar ao vivo sempre que alguma peça mudar
+  const activeComponents = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const s of SLOTS) {
+      if (sel[s.key]) out[`${s.key}_id`] = sel[s.key] as number
+    }
+    return out
+  }, [sel])
+
+  const componentsSig = useMemo(
+    () => SLOTS.map((s) => `${s.key}:${sel[s.key] ?? 0}`).join('|'),
+    [sel],
+  )
+  const initialSig = useMemo(
+    () => SLOTS.map((s) => `${s.key}:${initialSelection[s.key] ?? 0}`).join('|'),
+    [initialSelection],
+  )
+
+  useEffect(() => {
+    if (componentsSig === initialSig && initialInterior) return
+    if (Object.keys(activeComponents).length < 2) return
+    let active = true
+    setInteriorLoading(true)
+    fetch(`${apiBase}/interior/estimate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ components: activeComponents }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return
+        setInterior(data as LiveInterior)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setInteriorLoading(false)
+      })
+    return () => { active = false }
+  }, [componentsSig, initialSig, initialInterior, activeComponents, apiBase])
+
+  const viewerProducts = useMemo(() => {
+    const toLive = (p: BuilderProduct | null): LiveProduct | null =>
+      p ? ({ id: p.id, sku: p.sku, name: p.name, category: p.category, brand: p.brand ?? '', specs: p.specs } as LiveProduct) : null
+    return {
+      gpu: toLive(picked.gpu),
+      cooler: toLive(picked.cooler),
+      ram: toLive(picked.ram),
+      psu: toLive(picked.psu),
+      storage: toLive(picked.storage),
+      motherboard: toLive(picked.motherboard),
+      case: toLive(picked.case),
+    }
+  }, [picked])
 
   // Metrics
   const totalPrice = useMemo(() => {
@@ -425,8 +487,10 @@ export default function SystemBuilder({
         )}
       </div>
 
-      {/* ── Tabela PCPartPicker de 8 slots ── */}
+      {/* ── Grid principal: Tabela PCPartPicker à esquerda · Gabinete 3D + Fluxo de Ar ao vivo à direita ── */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       <div
+        className="xl:col-span-7"
         style={{
           background: 'var(--bg-1)',
           border: '1px solid var(--line)',
@@ -552,6 +616,25 @@ export default function SystemBuilder({
             </div>
           )
         })}
+      </div>
+
+      {/* ── Visualizador 3D + Fluxo de Ar ao vivo (o diferencial / endgame) ── */}
+      <div className="xl:col-span-5" style={{ opacity: interiorLoading ? 0.72 : 1, transition: 'opacity .18s' }}>
+        {interior ? (
+          <GabineteVivoLive
+            key={componentsSig}
+            initial={interior}
+            products={viewerProducts}
+            components={activeComponents}
+            cases={caseOptions}
+            totalBrl={totalPrice.sum > 0 ? totalPrice.sum : undefined}
+          />
+        ) : (
+          <div className="card text-center text-sm" style={{ color: 'var(--dim)', padding: 36 }}>
+            Selecione gabinete, GPU e cooler para visualizar o interior em 3D e o fluxo de ar.
+          </div>
+        )}
+      </div>
       </div>
 
       {/* ── Drawer lateral de troca de peça (Frame.io V4) ── */}
