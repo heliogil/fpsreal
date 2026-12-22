@@ -114,6 +114,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 {' · '}
                 <a href="/como-medimos" style={{ color: 'inherit', textDecoration: 'underline' }}>Como medimos o FPS</a>
                 {' · '}
+                <a href="/sobre" style={{ color: 'inherit', textDecoration: 'underline' }}>Sobre</a>
+                {' · '}
+                <a href="/dados/fps-por-real-2026-q4" style={{ color: 'inherit', textDecoration: 'underline' }}>Dados</a>
+                {' · '}
                 <a href="/meu-pc" style={{ color: 'inherit', textDecoration: 'underline' }}>Meu PC atual</a>
                 {' · '}
                 <a href="/privacidade" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacidade</a>

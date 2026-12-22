@@ -15,7 +15,9 @@ const STATIC_LASTMOD = {
   monitor:     new Date('2026-12-22T07:05:00-03:00'),
   fonte:       new Date('2026-12-22T07:05:00-03:00'),
   upgrade:     new Date('2026-12-21T20:35:00-03:00'),
-  comoMedimos: new Date('2026-11-19T14:16:41-03:00'),
+  comoMedimos: new Date('2026-12-21T12:00:00-03:00'),
+  sobre:       new Date('2026-12-22T08:47:00-03:00'),
+  dadosQ4:     new Date('2026-12-21T12:00:00-03:00'),
   vsDetail:    new Date('2026-12-20T03:30:21+01:00'),
 } as const
 
@@ -31,6 +33,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/upgrade`,      lastModified: STATIC_LASTMOD.upgrade,     changeFrequency: 'weekly',  priority: 0.8 },
     { url: `${BASE}/vs`,           lastModified: STATIC_LASTMOD.vs,          changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${BASE}/como-medimos`, lastModified: STATIC_LASTMOD.comoMedimos, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${BASE}/sobre`,        lastModified: STATIC_LASTMOD.sobre,       changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${BASE}/dados/fps-por-real-2026-q4`, lastModified: STATIC_LASTMOD.dadosQ4, changeFrequency: 'monthly', priority: 0.8 },
   ]
 
   let buildEntries: MetadataRoute.Sitemap = []
