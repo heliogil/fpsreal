@@ -441,15 +441,8 @@ export default function SystemBuilder({
           const buyHref = offer ? (offer.affiliate_url || offer.url) : null
           const directHref = offer && isAwinLink(offer) ? offer.url : null
 
-          return (
-            <div
-              key={slot.key}
-              className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center px-5 py-4"
-              style={{
-                borderTop: idx === 0 ? 'none' : '1px solid var(--line2)',
-                background: p ? 'transparent' : 'var(--bg-0)',
-              }}
-            >
+          const mainRowContent = (
+            <>
               {/* Col 1: Slot */}
               <div className="md:col-span-2">
                 <div className="mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
@@ -459,7 +452,7 @@ export default function SystemBuilder({
               </div>
 
               {/* Col 2: Peça + Specs */}
-              <div className="md:col-span-5 min-w-0">
+              <div className="md:col-span-6 min-w-0">
                 {p ? (
                   <>
                     <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{p.name}</div>
@@ -472,54 +465,89 @@ export default function SystemBuilder({
                 )}
               </div>
 
-              {/* Col 3: Preço + Compra */}
-              <div className="md:col-span-3 mono">
-                {offer && buyHref ? (
-                  <div className="flex flex-col items-start md:items-end">
-                    <a
-                      href={buyHref}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow sponsored"
-                      className="inline-flex items-baseline gap-2"
-                      style={{ color: 'var(--strong)', textDecoration: 'none' }}
-                    >
-                      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--accent-2)' }}>{fmtBrl(offer.price_brl)}</span>
-                      <span className="text-xs" style={{ color: 'var(--dim)' }}>{storeLabel(offer)} ↗</span>
-                    </a>
-                    {directHref && (
-                      <a
-                        href={directHref}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="text-[10.5px] mt-0.5"
-                        style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
-                        title="Use caso seu bloqueador de anúncios bloqueie a rede Awin"
-                      >
-                        direto na loja (adblock)
-                      </a>
-                    )}
-                  </div>
+              {/* Col 3: Preço + CTA de compra em destaque */}
+              <div className="md:col-span-4 mono flex items-center justify-between md:justify-end gap-3">
+                {offer ? (
+                  <span
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg"
+                    style={{
+                      background: 'var(--accent)',
+                      color: 'var(--accent-ink)',
+                      fontWeight: 700,
+                      fontSize: 13.5,
+                    }}
+                  >
+                    <span>{fmtBrl(offer.price_brl)}</span>
+                    <span style={{ opacity: 0.75, fontSize: 11.5 }}>· {storeLabel(offer)} →</span>
+                  </span>
                 ) : (
-                  <div className="text-left md:text-right text-xs" style={{ color: 'var(--dim2)' }}>
-                    sem oferta ativa
-                  </div>
+                  <span className="text-xs" style={{ color: 'var(--dim2)' }}>sem oferta ativa</span>
                 )}
               </div>
+            </>
+          )
 
-              {/* Col 4: Ação Trocar */}
-              <div className="md:col-span-2 flex justify-start md:justify-end">
+          return (
+            <div
+              key={slot.key}
+              className="flex flex-col md:flex-row md:items-stretch"
+              style={{
+                borderTop: idx === 0 ? 'none' : '1px solid var(--line2)',
+                background: p ? 'transparent' : 'var(--bg-0)',
+              }}
+            >
+              {/* Toda a área da peça + preço vira um CTA clicável de compra */}
+              {offer && buyHref ? (
+                <a
+                  href={buyHref}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow sponsored"
+                  className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 items-center px-5 py-4 transition-colors hover:bg-[var(--bg-2)]"
+                  style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
+                >
+                  {mainRowContent}
+                </a>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openDrawer(slot.key)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(slot.key) } }}
+                  className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 items-center px-5 py-4 cursor-pointer hover:bg-[var(--bg-2)]"
+                >
+                  {mainRowContent}
+                </div>
+              )}
+
+              {/* Ação secundária: Trocar peça (+ fallback adblock discreto) */}
+              <div
+                className="flex md:flex-col items-center justify-between md:justify-center gap-1.5 px-5 pb-4 md:py-3 md:px-4"
+                style={{ borderLeft: '1px solid var(--line2)', minWidth: 132 }}
+              >
                 <button
                   type="button"
                   onClick={() => openDrawer(slot.key)}
-                  className="btn text-xs font-semibold px-3.5 py-2 rounded-lg"
+                  className="btn text-xs font-semibold px-3.5 py-2 rounded-lg w-full"
                   style={{
                     background: p ? 'var(--bg-2)' : 'var(--accent)',
                     color: p ? 'var(--strong)' : 'var(--accent-ink)',
                     border: `1px solid ${p ? 'var(--line)' : 'var(--accent)'}`,
                   }}
                 >
-                  {p ? 'Trocar peça' : '+ Escolher'}
+                  {p ? 'Trocar' : '+ Escolher'}
                 </button>
+                {directHref && (
+                  <a
+                    href={directHref}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="mono text-[10px] whitespace-nowrap"
+                    style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                    title="Use caso seu bloqueador de anúncios bloqueie a rede Awin"
+                  >
+                    direto (adblock)
+                  </a>
+                )}
               </div>
             </div>
           )

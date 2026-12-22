@@ -773,10 +773,10 @@ export default function UpgradeComparator({
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer nofollow sponsored"
-                            className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                            style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                            className="btn text-xs font-bold whitespace-nowrap px-3.5 py-2 rounded-lg"
+                            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
                           >
-                            ver oferta →
+                            Comprar →
                           </a>
                           {directStoreHref(r.product) && (
                             <a
@@ -889,10 +889,10 @@ export default function UpgradeComparator({
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer nofollow sponsored"
-                            className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                            style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                            className="btn text-xs font-bold whitespace-nowrap px-3.5 py-2 rounded-lg"
+                            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
                           >
-                            ver oferta →
+                            Comprar →
                           </a>
                           {directStoreHref(r.product) && (
                             <a
@@ -952,8 +952,8 @@ export default function UpgradeComparator({
           <div className="flex flex-col gap-2.5">
             {driveRows.map((r) => {
               const href = offerHref(r.product)
-              return (
-                <div key={r.product.id} className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center" style={{ padding: '14px 16px' }}>
+              const inner = (
+                <>
                   <div className="md:col-span-4">
                     <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{r.product.name}</div>
                     <div className="mono text-xs" style={{ color: 'var(--dim)' }}>
@@ -977,25 +977,38 @@ export default function UpgradeComparator({
                       vs {driveBase.capacityGb >= 1000 ? `${driveBase.capacityGb / 1000} TB` : `${driveBase.capacityGb} GB`}
                     </div>
                   </div>
-                  <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-4">
-                    <div className="text-left md:text-right mono">
-                      <div style={{ color: 'var(--text-mono)', fontSize: 14 }}>{fmtBrl(r.price)}</div>
+                  <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-3 mono">
+                    <div className="text-left md:text-right">
+                      <div style={{ color: 'var(--text-mono)', fontSize: 14, fontWeight: 600 }}>{fmtBrl(r.price)}</div>
                       <div className="text-xs" style={{ color: 'var(--dim2)' }}>
                         {r.pricePerTb !== null ? `${fmtBrl(r.pricePerTb)} / TB` : 'sem preço'}
                       </div>
                     </div>
                     {href && (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow sponsored"
-                        className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                        style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                      <span
+                        className="text-xs font-bold whitespace-nowrap px-3.5 py-2 rounded-lg"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                       >
-                        ver oferta →
-                      </a>
+                        Comprar →
+                      </span>
                     )}
                   </div>
+                </>
+              )
+              return href ? (
+                <a
+                  key={r.product.id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow sponsored"
+                  className="card hovcard grid grid-cols-1 md:grid-cols-12 gap-3 items-center"
+                  style={{ padding: '14px 16px', borderColor: 'var(--accent-dim)', textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div key={r.product.id} className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center" style={{ padding: '14px 16px' }}>
+                  {inner}
                 </div>
               )
             })}
@@ -1017,8 +1030,8 @@ export default function UpgradeComparator({
           <div className="flex flex-col gap-2.5">
             {ramRows.map((r) => {
               const href = offerHref(r.product)
-              return (
-                <div key={r.product.id} className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center" style={{ padding: '14px 16px' }}>
+              const inner = (
+                <>
                   <div className="md:col-span-4">
                     <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{r.product.name}</div>
                     <div className="mono text-xs flex flex-wrap gap-x-2" style={{ color: 'var(--dim)' }}>
@@ -1041,25 +1054,38 @@ export default function UpgradeComparator({
                     </div>
                     <div className="text-xs" style={{ color: 'var(--dim2)' }}>vs {ramBase.speedMts} MT/s</div>
                   </div>
-                  <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-4">
-                    <div className="text-left md:text-right mono">
-                      <div style={{ color: 'var(--text-mono)', fontSize: 14 }}>{fmtBrl(r.price)}</div>
+                  <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-3 mono">
+                    <div className="text-left md:text-right">
+                      <div style={{ color: 'var(--text-mono)', fontSize: 14, fontWeight: 600 }}>{fmtBrl(r.price)}</div>
                       <div className="text-xs" style={{ color: 'var(--dim2)' }}>
                         {r.pricePerGb !== null ? `${fmtBrl(r.pricePerGb)} / GB` : 'sem preço'}
                       </div>
                     </div>
                     {href && (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow sponsored"
-                        className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                        style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                      <span
+                        className="text-xs font-bold whitespace-nowrap px-3.5 py-2 rounded-lg"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
                       >
-                        ver oferta →
-                      </a>
+                        Comprar →
+                      </span>
                     )}
                   </div>
+                </>
+              )
+              return href ? (
+                <a
+                  key={r.product.id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow sponsored"
+                  className="card hovcard grid grid-cols-1 md:grid-cols-12 gap-3 items-center"
+                  style={{ padding: '14px 16px', borderColor: 'var(--accent-dim)', textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div key={r.product.id} className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center" style={{ padding: '14px 16px' }}>
+                  {inner}
                 </div>
               )
             })}
