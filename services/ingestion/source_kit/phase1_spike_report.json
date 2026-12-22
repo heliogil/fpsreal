@@ -1,0 +1,165 @@
+{
+  "generated_at": "2026-12-22T23:25:04Z",
+  "catalog_size": 74,
+  "catalog_gpu_cpu": 24,
+  "ml_control_gpu_cpu": 20,
+  "awin_feed_configured_local": false,
+  "pichau_sitemap_stats": {
+    "sitemap_total": 19273,
+    "sitemap_gpus": 956,
+    "sitemap_cpus": 482
+  },
+  "sample_300_matching": {
+    "total_skus": 300,
+    "gpus": 150,
+    "cpus": 150,
+    "reasons": {
+      "matched": 72,
+      "not_in_catalog": 222,
+      "guard_suffix_blocked": 6
+    },
+    "matched_to_current_catalog": 72,
+    "variant_errors_count": 0,
+    "variant_errors": [],
+    "note": "Catalogo interno atual tem apenas 17 GPUs + 7 CPUs (24 SKUs). Os demais 276/300 SKUs da amostra real do sitemap ainda nao existem no catalogo (por isso not_in_catalog)."
+  },
+  "live_probes": {
+    "kabum": {
+      "attempted": 20,
+      "ok": 18,
+      "sem_estoque": 0,
+      "bloqueado": 0,
+      "contrato_quebrado": 0,
+      "nao_encontrado": 2,
+      "matched_control": 5,
+      "variant_errors": [],
+      "jsonld_hits": 18,
+      "fallback_hits": 2,
+      "requests_total": 55,
+      "elapsed_ms_total": 27972.46,
+      "stopped_early": false,
+      "block_detail": null,
+      "samples": [
+        {
+          "control_sku": "cpu-r5-5600",
+          "query": "AMD Ryzen 5 5600",
+          "status": "ok",
+          "matched_sku": null,
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1723.38
+        },
+        {
+          "control_sku": "cpu-i5-13400f",
+          "query": "Intel Core i5-13400F",
+          "status": "ok",
+          "matched_sku": "cpu-i5-13400f",
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1533.2
+        },
+        {
+          "control_sku": "gpu-rtx-5050",
+          "query": "GeForce RTX 5050",
+          "status": "ok",
+          "matched_sku": null,
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1423.19
+        },
+        {
+          "control_sku": "gpu-rtx-4060",
+          "query": "GeForce RTX 4060 8GB",
+          "status": "ok",
+          "matched_sku": "gpu-rtx-4060",
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1279.49
+        },
+        {
+          "control_sku": "gpu-rtx-4060-ti",
+          "query": "GeForce RTX 4060 Ti 8GB",
+          "status": "ok",
+          "matched_sku": "gpu-rtx-5060",
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1667.41
+        },
+        {
+          "control_sku": "gpu-rtx-4070-super",
+          "query": "GeForce RTX 4070 SUPER 12GB",
+          "status": "ok",
+          "matched_sku": null,
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1694.94
+        },
+        {
+          "control_sku": "gpu-rtx-4090",
+          "query": "GeForce RTX 4090 24GB",
+          "status": "ok",
+          "matched_sku": null,
+          "offers_count": 1,
+          "method": "jsonld",
+          "elapsed_ms": 968.44
+        },
+        {
+          "control_sku": "gpu-rx-6600",
+          "query": "AMD Radeon RX 6600 8GB",
+          "status": "ok",
+          "matched_sku": null,
+          "offers_count": 2,
+          "method": "jsonld",
+          "elapsed_ms": 1441.84
+        }
+      ],
+      "control_match_rate_pct": 25.0,
+      "avg_ms_per_sku": 1398.6,
+      "avg_reqs_per_sku": 2.75
+    },
+    "pichau": {
+      "attempted": 1,
+      "ok": 0,
+      "sem_estoque": 0,
+      "bloqueado": 1,
+      "contrato_quebrado": 0,
+      "nao_encontrado": 0,
+      "jsonld_hits": 0,
+      "fallback_hits": 0,
+      "elapsed_ms_total": 297.31,
+      "stopped_early": true,
+      "block_detail": "403:http_blocked_403",
+      "samples": [
+        {
+          "url": "https://www.pichau.com.br/placa-de-video-zotac-geforce-rtx-5090-solid-oc-32gb-gddr7-512-bit-zt-b50900j-10a-nac",
+          "status": "bloqueado",
+          "http_status": 403,
+          "method": "none",
+          "error_code": "http_blocked_403",
+          "elapsed_ms": 297.31,
+          "price_brl": null
+        }
+      ],
+      "avg_ms_per_sku": 297.3
+    },
+    "terabyte": {
+      "direct_http_status": 403,
+      "direct_http_error": "cloudflare_challenge_403",
+      "direct_http_stopped_immediately": true,
+      "curated_csv_offers": 16,
+      "telegram_public_probe": {
+        "http_status": 200,
+        "offers_parsed": 1,
+        "error": null,
+        "min_msg_id": 132780,
+        "elapsed_ms": 689.16
+      }
+    }
+  },
+  "gate_check": {
+    "variant_errors_total": 0,
+    "zero_variant_errors_pass": true,
+    "kabum_control_match_rate_pct": 25.0,
+    "freshness_feasible_hours": true
+  }
+}
