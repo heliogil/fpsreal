@@ -75,13 +75,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/" style={{ fontSize: 19 }}>
               <CrownWordmark />
             </a>
-            <nav className="site-nav" style={{ display: 'flex', gap: 20, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
+            <nav className="site-nav" style={{ display: 'flex', gap: 18, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
               <a className="navlink" href="/#challengers" style={{ color: 'inherit' }}>Builds</a>
               <a className="navlink" href="/montar" style={{ color: 'inherit' }}>Montar PC</a>
               <a className="navlink" href="/upgrade" style={{ color: 'inherit' }}>Upgrade</a>
               <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças</a>
-              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Monitor</a>
-              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Fonte</a>
+              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Qual monitor?</a>
+              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Calc. de fonte</a>
             </nav>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <ThemeToggle />
