@@ -171,7 +171,7 @@ STORAGE = [
 PSUS = [
     ("psu-cx550",    "Corsair CX550",       "Corsair", 550,  "80+ Bronze", False, 140, 2, False, "2.4"),
     ("psu-cx650",    "Corsair CX650",       "Corsair", 650,  "80+ Bronze", False, 140, 2, False, "2.4"),
-    ("psu-mag-bn65a","MSI MAG BN65A",       "MSI",     650,  "80+ Bronze", False, 140, 2, False, "2.4"),
+    ("psu-mag-bn65a","MSI MAG A650BN 650W", "MSI",     650,  "80+ Bronze", False, 140, 2, False, "2.4"),
     ("psu-rm650",    "Corsair RM650",       "Corsair", 650,  "80+ Gold",   True,  160, 4, False, "2.4"),
     ("psu-rm750e",   "Corsair RM750e",      "Corsair", 750,  "80+ Gold",   True,  140, 2, True,  "3.1"),
     ("psu-rm850",    "Corsair RM850",       "Corsair", 850,  "80+ Gold",   True,  160, 4, False, "2.4"),

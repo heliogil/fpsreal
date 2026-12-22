@@ -1,0 +1,55 @@
+categoria,sku,produto,preco_vista,vendedor_reputacao,link_afiliado
+CPU,cpu-r5-5600,AMD Ryzen 5 5600,887.32,verde,https://meli.la/1zVdUpm
+CPU,cpu-i5-13400f,Intel Core i5-13400F,1738.99,verde,https://meli.la/2smdbfz
+GPU,gpu-rtx-5050,GeForce RTX 5050,2116.92,verde,https://meli.la/2hVgaY8
+GPU,gpu-rtx-4060,GeForce RTX 4060 8GB,3199.36,verde,https://meli.la/2h4aU7X
+GPU,gpu-rtx-4060-ti,GeForce RTX 4060 Ti 8GB,3174.62,verde,https://meli.la/1iHh16A
+GPU,gpu-rtx-4070-super,GeForce RTX 4070 SUPER 12GB,13271.71,verde,https://meli.la/16c9BuQ
+GPU,gpu-rtx-4090,GeForce RTX 4090 24GB,47999.00,verde,https://meli.la/1g21V2n
+GPU,gpu-rx-6600,AMD Radeon RX 6600 8GB,1961.14,verde,https://meli.la/11vWgDK
+GPU,gpu-rx-7700-xt,AMD Radeon RX 7700 XT 12GB,7092.85,verde,https://meli.la/1wTstcq
+GPU,gpu-rx-7900-xtx,AMD Radeon RX 7900 XTX 24GB,16463.08,verde,https://meli.la/2cFkAdt
+GPU,gpu-rx-9050,AMD Radeon RX 9050,2399.90,verde,https://meli.la/1tpM2MV
+GPU,gpu-rx-9070-gre,AMD Radeon RX 9070 GRE,2783.08,verde,https://meli.la/1mJGGCV
+MOTHERBOARD,mb-b650-tomahawk,MSI MAG B650 Tomahawk WiFi,880.19,verde,https://meli.la/1MfAweC
+RAM,ram-ddr4-3600-16,Corsair Vengeance LPX 16GB (2x8) DDR4 3600MHz,810.65,verde,https://meli.la/18V9oUq
+RAM,ram-ddr5-6000-16,Kingston Fury Beast 16GB (2x8) DDR5 6000MHz,2849.03,verde,https://meli.la/2oPJxmN
+RAM,ram-ddr5-6000-32,Corsair Vengeance 32GB (2x16) DDR5 6000MHz,2682.08,verde,https://meli.la/33pVzzo
+STORAGE,ssd-nv2-1tb,Kingston NV2 1TB NVMe M.2,486.27,verde,https://meli.la/2v7oB5k
+STORAGE,ssd-sn770-1tb,WD Black SN770 1TB NVMe M.2,11755.80,verde,https://meli.la/2kCP1LG
+STORAGE,ssd-990pro-2tb,Samsung 990 Pro 2TB NVMe M.2,2818.48,verde,https://meli.la/1u3xTjp
+PSU,psu-cx550,Fonte Corsair CX550 550W,369.99,verde,https://meli.la/1xjdEPt
+PSU,psu-cx650,Fonte Corsair CX650 650W,437.00,verde,https://meli.la/1e29LG3
+PSU,psu-mag-bn65a,Fonte MSI MAG A650BN 650W,322.21,verde,https://meli.la/2XpyJbv
+PSU,psu-rm650,Fonte Corsair RM650 650W 80+ Gold,746.21,verde,https://meli.la/17hPZvw
+PSU,psu-rm850,Fonte Corsair RM850 850W 80+ Gold,811.10,verde,https://meli.la/1jWd1Th
+PSU,psu-a1000g,Fonte MSI MPG A1000G 1000W 80+ Gold,1743.86,verde,https://meli.la/2iieePw
+COOLER,cooler-pa120,Thermalright Peerless Assassin 120,351.46,verde,https://meli.la/1jcn7mQ
+COOLER,cooler-lt520,DeepCool LT520 240mm,449.10,verde,https://meli.la/1fGMJUc
+CASE,case-lancool-216,Gabinete Lian Li Lancool 216,1328.50,verde,https://meli.la/1ESPsmx
+CASE,case-flux-pro,Gabinete Antec Flux Pro,1833.69,verde,https://meli.la/13ZuEyN
+CPU,cpu-r5-5500,AMD Ryzen 5 5500,599.99,verde,https://meli.la/1QnPuE7
+CPU,cpu-r7-5700x,AMD Ryzen 7 5700X,1245.00,verde,https://meli.la/2qFcqxs
+CPU,cpu-r7-5700x3d,AMD Ryzen 7 5700X3D,2621.64,verde,https://meli.la/1ZiQok1
+CPU,cpu-i5-12400f,Intel Core i5-12400F,952.01,verde,https://meli.la/1W7XJi5
+CPU,cpu-i5-12600kf,Intel Core i5-12600KF,1292.45,verde,https://meli.la/2sLmC4p
+CPU,cpu-i5-14400f,Intel Core i5-14400F,1106.48,verde,https://meli.la/1AWUviC
+GPU,gpu-rtx-5060-ti-8g,GeForce RTX 5060 Ti 8GB,2302.52,verde,https://meli.la/1uQd8op
+GPU,gpu-arc-b580,Intel Arc B580 12GB,3940.05,verde,https://meli.la/13S4asB
+MOTHERBOARD,mb-b550m-pro-vdh,MSI B550M Pro-VDH WiFi,765.22,verde,https://meli.la/1UVMhHA
+MOTHERBOARD,mb-b550m-tuf,ASUS TUF Gaming B550M-Plus,737.10,verde,https://meli.la/1EvNaEp
+MOTHERBOARD,mb-b650m-tuf,ASUS TUF Gaming B650M-Plus,1379.31,verde,https://meli.la/1CwiABz
+RAM,ram-ddr4-3200-16-kit,Kit 16GB (2x8GB) DDR4 3200MHz,1180.00,verde,https://meli.la/1y9x4Go
+RAM,ram-ddr4-3200-32-kit,Kit 32GB (2x16GB) DDR4 3200MHz,1534.38,verde,https://meli.la/24pmG6C
+RAM,ram-ddr5-6000-32-fury,Kit Kingston Fury Beast 32GB (2x16GB) DDR5 6000MHz,3510.17,verde,https://meli.la/1rvjFqv
+STORAGE,ssd-p3plus-1tb,Crucial P3 Plus 1TB NVMe M.2,1760.00,verde,https://meli.la/2ntVCYS
+STORAGE,ssd-sn850x-1tb,WD Black SN850X 1TB NVMe M.2,2375.00,verde,https://meli.la/1CNKJtK
+STORAGE,ssd-nv3-2tb,Kingston NV3 2TB NVMe M.2,684.74,verde,https://meli.la/2mYgfjH
+PSU,psu-core-reactor-750,Fonte XPG Core Reactor 750W 80+ Gold,740.00,verde,https://meli.la/27Tuvyw
+PSU,psu-core-reactor-850,Fonte XPG Core Reactor 850W 80+ Gold,595.00,verde,https://meli.la/1NL5ryv
+COOLER,cooler-ag400,DeepCool AG400,196.23,verde,https://meli.la/153ZBTb
+COOLER,cooler-ax120,Thermalright Assassin X 120,196.94,verde,https://meli.la/1p72yKH
+COOLER,cooler-ml240l-v2,Cooler Master MasterLiquid ML240L V2 240mm,390.90,verde,https://meli.la/1miaiCv
+CASE,case-air-100-argb,Gabinete Montech Air 100 ARGB,1462.96,verde,https://meli.la/2VDHmcY
+CASE,case-3000d,Gabinete Corsair 3000D Airflow,1408.41,verde,https://meli.la/1wdmBn6
+CASE,case-h6-flow,Gabinete NZXT H6 Flow,944.00,verde,https://meli.la/2Npsg7h
