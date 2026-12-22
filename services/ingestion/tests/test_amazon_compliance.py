@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from routers.offers import _amazon_link_payload, _compute_amazon_positioning, _offer_with_merchant
 
 INGESTION_ROOT = Path(__file__).resolve().parents[1]
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = INGESTION_ROOT.parent.parent
 
 
 def test_amazon_offer_never_leaks_price_or_stock():
