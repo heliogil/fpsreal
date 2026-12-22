@@ -68,6 +68,7 @@ function storeLabel(o: BuilderOffer | null | undefined): string {
   const u = (o.url || '').toLowerCase()
   if (u.includes('kabum')) return 'KaBuM!'
   if (u.includes('terabyte')) return 'Terabyte'
+  if (u.includes('mercadolivre') || u.includes('mercadolibre') || u.includes('meli')) return 'Mercado Livre'
   if (u.includes('pichau')) return 'Pichau'
   if (u.includes('amazon')) return 'Amazon'
   return 'loja'
@@ -316,10 +317,47 @@ export default function SystemBuilder({
 
   return (
     <div>
-      {/* ── Barra fixa de telemetria (Oura + PCPartPicker) ── */}
-      <div className="builder-sticky mb-6" style={{ padding: '14px 18px' }}>
+      {/* ── Barra fixa de telemetria (Número-herói: R$/FPS + Preço + Prova) ── */}
+      <div className="builder-sticky mb-6" style={{ padding: '16px 20px' }}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Número-herói (custo/FPS + preço total) */}
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <div className="mono">
+              <span style={{ fontSize: 'clamp(26px,4.5vw,34px)', fontWeight: 700, color: 'var(--accent)', letterSpacing: '-1px', lineHeight: 1 }}>
+                {costPerFps ? `R$ ${costPerFps.toFixed(2).replace('.', ',')}` : fmtBrl(totalPrice.sum)}
+              </span>
+              <span className="text-xs ml-1.5" style={{ color: 'var(--dim)' }}>
+                {costPerFps ? `/FPS · ${res.toUpperCase()}` : `${totalPrice.realCount}/8 com preço`}
+              </span>
+            </div>
+            <div className="mono flex items-baseline gap-3">
+              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--strong)' }}>{fmtBrl(totalPrice.sum)}</span>
+              <span className="text-xs" style={{ color: 'var(--dim)' }}>
+                {avgFps ? `${Math.round(avgFps)} FPS · ${res.toUpperCase()}` : '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Controles: resolução + compatibilidade + watts + compartilhar */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
+              {RESOLUTIONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRes(r)}
+                  className="mono text-xs px-2.5 py-1.5 uppercase"
+                  style={{
+                    cursor: 'pointer',
+                    background: res === r ? 'var(--accent)' : 'var(--bg-2)',
+                    color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
+                  }}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
               onClick={() => setShowCompat((v) => !v)}
@@ -335,75 +373,38 @@ export default function SystemBuilder({
             </button>
 
             <div className="mono text-xs" style={{ color: 'var(--dim)' }}>
-              Consumo:{' '}
-              <strong style={{ color: 'var(--strong)' }}>
-                {wattage.est > 0 ? `${wattage.est}W` : '—'}
-              </strong>
+              <strong style={{ color: 'var(--strong)' }}>{wattage.est > 0 ? `${wattage.est}W` : '—'}</strong>
               {wattage.psuW > 0 && (
                 <span>
-                  {' '}/ {wattage.psuW}W
+                  /{wattage.psuW}W
                   {wattage.headroom !== null && (
                     <span style={{ color: wattage.headroom < 15 ? 'var(--danger)' : wattage.headroom < 30 ? 'var(--warn)' : 'var(--fresh)' }}>
-                      {' '}({wattage.headroom}% folga)
+                      {' '}({wattage.headroom}%)
                     </span>
                   )}
                 </span>
               )}
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Seletor de resolução + FPS */}
-            <div className="flex items-center gap-2.5">
-              <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-                {RESOLUTIONS.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRes(r)}
-                    className="mono text-xs px-2.5 py-1 uppercase"
-                    style={{
-                      cursor: 'pointer',
-                      background: res === r ? 'var(--accent)' : 'var(--bg-2)',
-                      color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
-                    }}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <div className="mono">
-                <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)' }}>
-                  {avgFps ? Math.round(avgFps) : '—'}
-                </span>
-                <span className="text-xs ml-1" style={{ color: 'var(--dim)' }}>
-                  FPS · {res.toUpperCase()}
-                </span>
-              </div>
-            </div>
-
-            {/* Preço total + Compartilhar */}
-            <div className="flex items-center gap-3">
-              <div className="text-right mono">
-                <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--strong)' }}>{fmtBrl(totalPrice.sum)}</div>
-                <div className="text-[11px]" style={{ color: 'var(--dim2)' }}>
-                  {costPerFps ? `R$ ${costPerFps.toFixed(2).replace('.', ',')}/FPS` : `${totalPrice.realCount}/8 com preço`}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="btn text-xs font-semibold px-3.5 py-2 rounded-lg"
-                style={{
-                  background: copied ? 'var(--fresh-bg)' : 'var(--bg-2)',
-                  color: copied ? 'var(--fresh)' : 'var(--strong)',
-                  border: `1px solid ${copied ? 'var(--fresh-b)' : 'var(--line)'}`,
-                }}
-              >
-                {copied ? '✓ Link copiado' : 'Compartilhar build'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="btn text-xs font-semibold px-3.5 py-2 rounded-lg"
+              style={{
+                background: copied ? 'var(--fresh-bg)' : 'var(--bg-2)',
+                color: copied ? 'var(--fresh)' : 'var(--strong)',
+                border: `1px solid ${copied ? 'var(--fresh-b)' : 'var(--line)'}`,
+              }}
+            >
+              {copied ? '✓ Copiado' : 'Compartilhar'}
+            </button>
           </div>
+        </div>
+
+        {/* Faixa de prova & confiança exposta */}
+        <div className="proof-strip mono mt-3">
+          <span>✓ FPS estimado via Tom&apos;s Hardware (anchor+scale) · margem ±15–20%</span>
+          <span>· Preços ao vivo de KaBuM!, Terabyte e Mercado Livre</span>
         </div>
 
         {/* Checklist expansível de compatibilidade */}

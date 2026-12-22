@@ -128,6 +128,24 @@ export default async function BuildDetailPage(props: PageProps) {
         : { icon: '✕', color: 'var(--danger)' }
 
   const allDemo = slotData.every((e) => !e.offer || e.offer.merchant.name.toLowerCase().includes('amostra'))
+  const realOffers = slotData.filter((e) => e.offer && !e.offer.merchant.name.toLowerCase().includes('amostra'))
+  const primaryOffers = [
+    realOffers.find((e) => e.slot === 'gpu'),
+    realOffers.find((e) => e.slot === 'cpu'),
+    ...realOffers.filter((e) => e.slot !== 'gpu' && e.slot !== 'cpu'),
+  ].filter((e): e is (typeof slotData)[number] => Boolean(e)).slice(0, 2)
+  const topOffer = primaryOffers[0] ?? null
+  const avgBand = fpsEstimates.length
+    ? Math.round(fpsEstimates.reduce((a, e) => a + e.confidence_band_pct, 0) / fpsEstimates.length)
+    : 15
+  const updatedLabel = (() => {
+    const raw = build.crowned_at || build.updated_at
+    if (!raw) return 'recalculado diariamente'
+    const d = new Date(raw)
+    return Number.isNaN(d.getTime())
+      ? 'recalculado diariamente'
+      : `coleta ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+  })()
 
 
   const hasRealOffers = !allDemo && build.total_price_brl > 0
@@ -161,7 +179,7 @@ export default async function BuildDetailPage(props: PageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-    <main style={{ padding: '28px clamp(16px,4vw,40px) 0' }}>
+    <main className={topOffer ? 'has-mobile-cta' : undefined} style={{ padding: '24px clamp(16px,4vw,40px) 0' }}>
       <Link href="/#challengers" className="navlink" style={{ fontSize: 12, color: 'var(--dim2)' }}>
         ← voltar às builds
       </Link>
@@ -189,22 +207,86 @@ export default async function BuildDetailPage(props: PageProps) {
       <div className="build-grid" style={{ gap: 'clamp(18px,3vw,30px)', alignItems: 'start' }}>
         {/* esquerda */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {/* custo por FPS */}
-          <div className="rv" style={{ background: 'var(--card)', border: '1px solid var(--accent-dim)', borderRadius: 12, padding: '22px 24px', boxShadow: 'var(--shadow-sm)' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.05em', color: 'var(--dim)', marginBottom: 10 }}>
-              CUSTO POR FPS · MÉDIA 1080p
+          {/* NÚMERO-HERÓI + CTA DE OFERTA SEM FRICÇÃO + PROVA ACIMA DA DOBRA */}
+          <div className="rv" style={{ background: 'var(--card)', border: '1px solid var(--accent-dim)', borderRadius: 14, padding: '20px 22px', boxShadow: 'var(--shadow-sm)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+              <span className="mono" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', color: 'var(--accent-2)' }}>
+                CUSTO POR FPS · 1080P
+              </span>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--dim2)' }}>
+                ±{avgBand}% margem
+              </span>
             </div>
-            <div className="mono metric" style={{ fontSize: 'clamp(40px,5vw,56px)', fontWeight: 600, lineHeight: 1, letterSpacing: '-2px', color: 'var(--accent)' }}>
+
+            <div className="mono metric" style={{ fontSize: 'clamp(42px,8vw,58px)', fontWeight: 700, lineHeight: 1, letterSpacing: '-2px', color: 'var(--accent)' }}>
               {mine > 0 ? fmtCpf(mine) : '—'}
-              <span style={{ fontSize: 18, color: 'var(--dim)' }}> /FPS</span>
+              <span style={{ fontSize: 17, fontWeight: 500, color: 'var(--dim)', letterSpacing: 0 }}> /FPS</span>
             </div>
-            <div style={{ display: 'flex', gap: 18, alignItems: 'baseline', marginTop: 14 }}>
-              <span className="mono" style={{ fontSize: 20, fontWeight: 600, color: 'var(--strong)' }}>{fmtR(build.total_price_brl)}</span>
-              {avgFps > 0 && <span className="mono" style={{ fontSize: 12, color: 'var(--dim2)' }}>{Math.round(avgFps)} FPS médios (1080p)</span>}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 18px', alignItems: 'baseline', marginTop: 12 }}>
+              <span className="mono" style={{ fontSize: 'clamp(22px,4vw,26px)', fontWeight: 700, color: 'var(--strong)' }}>
+                {build.total_price_brl > 0 ? fmtR(build.total_price_brl) : '—'}
+              </span>
+              {avgFps > 0 && (
+                <span className="mono" style={{ fontSize: 13, color: 'var(--dim)' }}>
+                  {Math.round(avgFps)} FPS médios (1080p)
+                </span>
+              )}
             </div>
-            {allDemo && (
-              <div style={{ marginTop: 10, fontSize: 10.5, color: 'var(--dim2)' }}>preço de amostra · afiliados em breve</div>
-            )}
+
+            {/* Prova & Confiança visível sem scroll */}
+            <div className="proof-strip mono" style={{ marginTop: 14 }}>
+              <span>✓ Fonte: Tom&apos;s Hardware (anchor+scale)</span>
+              <span>· {updatedLabel}</span>
+              <span>· margem ±{avgBand}%</span>
+            </div>
+
+            {/* CTA de oferta real acima da dobra (KaBuM / Terabyte / Mercado Livre) */}
+            {primaryOffers.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+                {primaryOffers.map((item, idx) => (
+                  <a
+                    key={item.slot}
+                    data-umami-event="hero-comprar"
+                    href={`/go/${item.offer!.id}?utm_source=build&utm_medium=hero&utm_campaign=${build.slug}`}
+                    className="btn"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: idx === 0 ? '12px 16px' : '10px 14px',
+                      borderRadius: 10,
+                      background: idx === 0 ? 'var(--accent)' : 'var(--bg-2)',
+                      color: idx === 0 ? 'var(--accent-ink)' : 'var(--strong)',
+                      border: idx === 0 ? '1px solid var(--accent)' : '1px solid var(--line)',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, opacity: idx === 0 ? 0.8 : 0.65, letterSpacing: '.04em' }}>
+                        {item.label.toUpperCase()} · {item.offer!.merchant.name.toUpperCase()}
+                      </span>
+                      <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {item.product?.name}
+                      </span>
+                    </span>
+                    <span className="mono" style={{ flex: 'none', fontSize: 14, fontWeight: 700 }}>
+                      {fmtR(item.offer!.price_brl)} →
+                    </span>
+                  </a>
+                ))}
+                {realOffers.length > primaryOffers.length && (
+                  <a href="#pecas-build" style={{ fontSize: 12, color: 'var(--accent-2)', textAlign: 'center', paddingTop: 2 }}>
+                    ver todas as {realOffers.length} ofertas reais abaixo ↓
+                  </a>
+                )}
+              </div>
+            ) : allDemo ? (
+              <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--dim2)' }}>
+                preços de amostra · ofertas reais de loja entram automaticamente na próxima coleta
+              </div>
+            ) : null}
           </div>
 
           {/* esta build vs o Rei */}
@@ -360,7 +442,7 @@ export default async function BuildDetailPage(props: PageProps) {
       <AdSlot client={ads?.client} slot={ads?.slots.build_fps} />
 
       {/* ── componentes ── */}
-      <section style={{ marginTop: 'clamp(28px,4vw,44px)' }}>
+      <section id="pecas-build" style={{ marginTop: 'clamp(28px,4vw,44px)', scrollMarginTop: 80 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
           <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(20px,2.6vw,26px)', margin: 0, color: 'var(--strong)' }}>Peças desta build</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -458,11 +540,42 @@ export default async function BuildDetailPage(props: PageProps) {
       {/* CTA */}
       <section style={{ textAlign: 'center', padding: '40px 0 8px' }}>
         <p style={{ color: 'var(--dim)', fontSize: 14, marginBottom: 14 }}>Quer isso adaptado ao SEU orçamento e aos SEUS jogos?</p>
-        <Link href="/wizard" className="btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)', font: "600 15px var(--font-plex),'IBM Plex Sans'", padding: '13px 26px', borderRadius: 8, display: 'inline-block' }}>
+        <Link href="/wizard" className="btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)', font: "600 15px var(--font-sans),'Plus Jakarta Sans'", padding: '13px 26px', borderRadius: 8, display: 'inline-block' }}>
           Montar minha build →
         </Link>
       </section>
     </main>
+
+    {/* Barra fixa mobile: número-herói + CTA de oferta real sem fricção */}
+    {topOffer && (
+      <div className="mobile-sticky-cta">
+        <div className="mono" style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent)', lineHeight: 1.1 }}>
+            {mine > 0 ? `${fmtCpf(mine)}/FPS` : fmtR(build.total_price_brl)}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {topOffer.offer!.merchant.name} · {fmtR(topOffer.offer!.price_brl)}
+          </div>
+        </div>
+        <a
+          data-umami-event="mobile-sticky-comprar"
+          href={`/go/${topOffer.offer!.id}?utm_source=build&utm_medium=mobile_bar&utm_campaign=${build.slug}`}
+          className="btn"
+          style={{
+            background: 'var(--accent)',
+            color: 'var(--accent-ink)',
+            fontWeight: 700,
+            fontSize: 13,
+            padding: '10px 16px',
+            borderRadius: 10,
+            whiteSpace: 'nowrap',
+            textDecoration: 'none',
+          }}
+        >
+          Ver oferta →
+        </a>
+      </div>
+    )}
     </>
   )
 }

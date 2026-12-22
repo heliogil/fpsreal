@@ -192,10 +192,10 @@ export default async function HomePage() {
               Como medimos
             </Link>
           </div>
-          <div className="rv" style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 26, fontSize: 13, color: 'var(--dim2)', animationDelay: '.32s' }}>
-            <span><span style={{ color: 'var(--accent-2)' }}>✓</span> FPS com margem de erro</span>
-            <span><span style={{ color: 'var(--accent-2)' }}>✓</span> fluxo de ar calculado</span>
-            <span><span style={{ color: 'var(--accent-2)' }}>✓</span> recalculado todo dia</span>
+          <div className="rv proof-strip mono" style={{ marginTop: 22, animationDelay: '.32s', maxWidth: 560 }}>
+            <span>✓ Fonte: Tom&apos;s Hardware (anchor+scale)</span>
+            <span>· margem ±15–20%</span>
+            <span>· preços recalculados todo dia</span>
           </div>
         </div>
 
