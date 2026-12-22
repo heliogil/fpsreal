@@ -75,12 +75,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/" style={{ fontSize: 19 }}>
               <CrownWordmark />
             </a>
-            <nav className="site-nav" style={{ display: 'flex', gap: 22, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
+            <nav className="site-nav" style={{ display: 'flex', gap: 20, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
               <a className="navlink" href="/#challengers" style={{ color: 'inherit' }}>Builds</a>
-              <a className="navlink" href="/melhor-pc-gamer" style={{ color: 'inherit' }}>Por orçamento</a>
               <a className="navlink" href="/montar" style={{ color: 'inherit' }}>Montar PC</a>
               <a className="navlink" href="/upgrade" style={{ color: 'inherit' }}>Upgrade</a>
-              <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças & FPS</a>
+              <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças</a>
+              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Monitor</a>
+              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Fonte</a>
             </nav>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <ThemeToggle />
@@ -105,6 +106,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 🤝 Alguns links são de afiliado — se você comprar por eles, a gente ganha comissão da loja.
                 O preço para você <strong style={{ color: 'var(--dim)' }}>não muda</strong>, e isso nunca reordena o ranking.
                 <br />
+                <a href="/melhor-pc-gamer" style={{ color: 'inherit', textDecoration: 'underline' }}>PC por orçamento</a>
+                {' · '}
                 <a href="/como-medimos" style={{ color: 'inherit', textDecoration: 'underline' }}>Como medimos o FPS</a>
                 {' · '}
                 <a href="/meu-pc" style={{ color: 'inherit', textDecoration: 'underline' }}>Meu PC atual</a>

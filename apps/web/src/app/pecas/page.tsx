@@ -1,20 +1,16 @@
-/**
- * /pecas — Explorador de peças e FPS AO VIVO (dados reais do pcb_api).
- *
- * Server component: busca à API interna no SSR, por isso o HTML já vem com os
- * dados reais (nada de fetch client-side, nada de CORS). É a superfície viva do
- * catálogo + banco de FPS — INDEPENDENTE de preço, que ainda depende dos feeds
- * de afiliado. Tronos/wizard continuam no mock até haver preço.
- *
- * Integridade: FPS é sempre "estimativa", com fonte/data/confiança. Nunca medido.
- */
-export const metadata = {
-  title: 'Peças & FPS — Catálogo ao vivo | Rei do FPS',
-  description: 'Catálogo de GPUs e CPUs com banco de FPS estimado por jogo. Compare desempenho em CS2, Valorant, Fortnite e mais antes de comprar.',
+import type { Metadata } from 'next'
+import { cached } from '@/lib/server-cache'
+import PecasExplorer, { type CatalogPart } from '@/components/PecasExplorer'
+
+export const metadata: Metadata = {
+  title: 'Catálogo de Peças — GPUs, CPUs, Placas-mãe, RAM, SSDs e Fontes | Rei do FPS',
+  description:
+    'Explore todas as peças cobertas pelo Rei do FPS com métricas técnicas por categoria, FPS estimado em GPUs e menor oferta real em KaBuM!, Terabyte e Mercado Livre.',
   alternates: { canonical: 'https://reidofps.com.br/pecas' },
   openGraph: {
-    title: 'Peças & FPS | Rei do FPS',
-    description: 'Explore GPUs e CPUs com estimativas de FPS em jogos reais. Dados ao vivo do motor Harpia.',
+    title: 'Catálogo de Peças | Rei do FPS',
+    description:
+      'Compare GPUs, CPUs, placas-mãe, memórias RAM, SSDs, fontes, gabinetes e coolers com ofertas reais.',
     url: 'https://reidofps.com.br/pecas',
   },
 }
@@ -23,17 +19,7 @@ export const revalidate = 300
 
 const API = process.env.PCB_API_INTERNAL || 'http://pcb_api:8100'
 
-type Product = {
-  id: number; sku: string; name: string; category: string
-  brand: string | null; specs: Record<string, unknown>
-}
-type Fps = { game_slug: string; fps: number; confidence_band_pct: number | null; method: string }
-type Build = {
-  slug: string; name: string; budget_tier: string; is_rei: boolean
-  total_price_brl: number | null; fps_per_brl: number | null
-  seo_description: string | null
-  components: Record<string, { id: number; name: string; category: string }>
-}
+type CatKey = 'gpu' | 'cpu' | 'motherboard' | 'ram' | 'storage' | 'psu' | 'case' | 'cooler'
 
 async function jget<T>(path: string, fallback: T): Promise<T> {
   const v = await cached<T>(`GET ${path}`, async () => {
@@ -47,41 +33,29 @@ async function jget<T>(path: string, fallback: T): Promise<T> {
   return v ?? fallback
 }
 
-const syne = { fontFamily: 'var(--font-plex), "IBM Plex Sans", sans-serif' }
-const mono = { fontFamily: 'var(--font-plex-mono), monospace' }
-
-import { cached } from '@/lib/server-cache'
-import { TIER_LABEL as TIER_LABEL_BY_KEY, TIER_ORDER as TIER_ORDER_BY_KEY } from '@/lib/tiers'
-import PecasExplorer from '@/components/PecasExplorer'
-const TIER_LABEL: Record<string, string> = TIER_LABEL_BY_KEY
-const TIER_ORDER: Record<string, number> = TIER_ORDER_BY_KEY
-function brl(n: number | null): string {
-  if (n === null || n === undefined) return '—'
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
-
-function spec(p: Product, key: string): string {
-  const v = p.specs?.[key]
-  return v === undefined || v === null ? '—' : String(v)
-}
-
 export default async function PecasPage() {
-  const gpus = await jget<Product[]>('/products/?category=gpu&limit=50', [])
-  const cpus = await jget<Product[]>('/products/?category=cpu&limit=50', [])
-  const builds = await jget<Build[]>('/builds/', [])
-  const ref = cpus.find((c) => c.sku === 'cpu-r7-9800x3d') ?? cpus[0]
+  const all = await jget<CatalogPart[]>('/products/?limit=200', [])
+  const byCategory: Record<CatKey, CatalogPart[]> = {
+    gpu: all.filter((p) => p.category === 'gpu'),
+    cpu: all.filter((p) => p.category === 'cpu'),
+    motherboard: all.filter((p) => p.category === 'motherboard'),
+    ram: all.filter((p) => p.category === 'ram'),
+    storage: all.filter((p) => p.category === 'storage'),
+    psu: all.filter((p) => p.category === 'psu'),
+    case: all.filter((p) => p.category === 'case'),
+    cooler: all.filter((p) => p.category === 'cooler'),
+  }
 
-  const tronos = builds
-    .filter((b) => b.is_rei)
-    .sort((a, b) => (TIER_ORDER[a.budget_tier] ?? 9) - (TIER_ORDER[b.budget_tier] ?? 9))
-  const absoluto = builds.find((b) => b.slug === 'rei-absoluto')
+  const refCpu =
+    byCategory.cpu.find((c) => c.sku === 'cpu-r7-9800x3d') ??
+    byCategory.cpu.find((c) => c.sku === 'cpu-r5-7600') ??
+    byCategory.cpu[0] ??
+    null
 
-  // FPS ao vivo: CPU de referência × cada GPU (lista completa por par).
-  // /fps/by-cpu: 1 query retorna todos pares cpu+gpu em vez de N fetches paralelos
   const fpsByGpu: Record<number, Record<string, number>> = {}
-  if (ref) {
+  if (refCpu) {
     const bulk = await jget<Record<string, Record<string, number>>>(
-      `/fps/by-cpu?cpu=${ref.id}&res=1080p`,
+      `/fps/by-cpu?cpu=${refCpu.id}&res=1080p`,
       {},
     )
     for (const [gpuId, games] of Object.entries(bulk)) {
@@ -89,85 +63,32 @@ export default async function PecasPage() {
     }
   }
 
-  const isLive = gpus.length > 0
-  const games: [string, string][] = [
-    ['cs2', 'CS2'],
-    ['valorant', 'Valorant'],
-    ['fortnite', 'Fortnite'],
-    ['cyberpunk-2077', 'Cyberpunk'],
-    ['elden-ring', 'Elden Ring'],
-  ]
-
   return (
-    <div className="py-12">
-      <section className="text-center mb-10">
-        <div className="text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--accent-gold)' }}>
-          {isLive ? '● dados ao vivo' : '○ backend offline — a mostrar vazio honesto'}
+    <main style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(24px,4vw,44px) clamp(16px,4vw,40px)' }}>
+      <section className="mb-7">
+        <div className="mono text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--accent)' }}>
+          {all.length > 0 ? `● ${all.length} peças no catálogo ao vivo` : '○ catálogo indisponível'}
         </div>
-        <h1 className="text-4xl md:text-5xl mb-3" style={syne}>Peças & FPS</h1>
-        <p className="text-secondary max-w-2xl mx-auto">
-          Catálogo, banco de performance e ranking de custo/FPS da Harpia, servidos ao vivo
-          pelo motor. Os preços abaixo são <strong>de amostra</strong> — serão substituídos
-          pelos feeds oficiais de afiliado sem mudar o pipeline.
+        <h1 className="disp" style={{ fontSize: 'clamp(28px,4.4vw,42px)', lineHeight: 1.08, margin: '0 0 10px', color: 'var(--strong)' }}>
+          Catálogo de Peças
+        </h1>
+        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 700, margin: 0 }}>
+          Alterne entre todas as categorias cobertas pela plataforma com as métricas fundamentais de cada segmento,
+          FPS estimado em placas de vídeo e menor preço encontrado nas lojas parceiras.
         </p>
-        <p className="text-xs mt-3">
-          <a href="/upgrade" style={{ color: 'var(--accent-gold)', textDecoration: 'underline' }}>
-            Já tem PC e quer simular upgrade por peça (GPU, CPU, SSD ou RAM)? Abrir comparador →
-          </a>
-        </p>
+        <div className="flex flex-wrap gap-3 mt-4 text-xs">
+          <a href="/montar" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Montar PC em 3D →</a>
+          <a href="/upgrade" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Comparar upgrade →</a>
+          <a href="/monitor" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Qual monitor comprar? →</a>
+          <a href="/fonte" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Calculadora de fonte →</a>
+        </div>
       </section>
 
-      {/* Tronos por faixa (preços de amostra) */}
-      {tronos.length > 0 && (
-        <section className="mb-14">
-          <h2 className="text-2xl mb-1" style={syne}>Os Tronos — melhor R$/FPS por faixa</h2>
-          <p className="text-sm text-secondary mb-4">
-            Ranking ao vivo por <strong>custo por FPS</strong>.{' '}
-            <span style={{ color: 'var(--accent-gold)' }}>Preços de amostra (demo)</span> — a lógica
-            e o pipeline são reais; só faltam os feeds oficiais.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {tronos.map((b) => (
-              <div key={b.slug} className="card">
-                <div className="flex justify-between items-baseline mb-1">
-                  <span style={syne}>{b.name}</span>
-                  <span className="text-xs num-mono" style={{ ...mono, color: 'var(--accent-gold)' }}>
-                    {TIER_LABEL[b.budget_tier] ?? b.budget_tier}
-                  </span>
-                </div>
-                <div className="text-xs text-secondary mb-2">
-                  {b.components?.cpu?.name} · {b.components?.gpu?.name}
-                </div>
-                <div className="flex justify-between items-baseline">
-                  <span className="num-mono" style={{ ...mono, color: 'var(--text-mono)' }}>{brl(b.total_price_brl)}</span>
-                  <span className="text-xs num-mono" style={mono}>
-                    {b.fps_per_brl ? `${(b.fps_per_brl * 1000).toFixed(1)} FPS / R$1k` : '—'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          {absoluto && (
-            <div className="card mt-3" style={{ borderColor: 'var(--accent-gold)' }}>
-              <div className="flex justify-between items-baseline">
-                <span style={{ ...syne, color: 'var(--accent-gold)' }}>👑 {absoluto.name}</span>
-                <span className="num-mono" style={{ ...mono, color: 'var(--text-mono)' }}>{brl(absoluto.total_price_brl)}</span>
-              </div>
-              <div className="text-xs text-secondary mt-1">
-                {absoluto.components?.cpu?.name} · {absoluto.components?.gpu?.name} — {absoluto.seo_description}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Banco de FPS interativo + Catálogo */}
       <PecasExplorer
-        gpus={gpus}
-        cpus={cpus}
-        initialCpuId={ref?.id ?? null}
+        byCategory={byCategory}
+        initialCpuId={refCpu?.id ?? null}
         initialFps={fpsByGpu}
       />
-    </div>
+    </main>
   )
 }

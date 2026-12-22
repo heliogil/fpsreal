@@ -2,6 +2,14 @@
 
 import { useMemo, useState } from 'react'
 
+export type CatalogOffer = {
+  merchant_id: number
+  price_brl: number
+  url: string
+  affiliate_url: string | null
+  is_available: boolean
+}
+
 export type CatalogPart = {
   id: number
   sku: string
@@ -9,11 +17,24 @@ export type CatalogPart = {
   category: string
   brand: string | null
   specs: Record<string, unknown>
+  cheapest_offer?: CatalogOffer | null
 }
 
 type FpsMap = Record<number, Record<string, number>>
+type CatKey = 'gpu' | 'cpu' | 'motherboard' | 'ram' | 'storage' | 'psu' | 'case' | 'cooler'
 
-const GAMES: [string, string][] = [
+const CATEGORIES: ReadonlyArray<{ key: CatKey; label: string; short: string }> = [
+  { key: 'gpu', label: 'Placas de vídeo', short: 'GPUs' },
+  { key: 'cpu', label: 'Processadores', short: 'CPUs' },
+  { key: 'motherboard', label: 'Placas-mãe', short: 'Placas-mãe' },
+  { key: 'ram', label: 'Memória RAM', short: 'RAM' },
+  { key: 'storage', label: 'Armazenamento', short: 'SSDs' },
+  { key: 'psu', label: 'Fontes', short: 'Fontes' },
+  { key: 'case', label: 'Gabinetes', short: 'Gabinetes' },
+  { key: 'cooler', label: 'Coolers', short: 'Coolers' },
+]
+
+const GAMES: ReadonlyArray<readonly [string, string]> = [
   ['cs2', 'CS2'],
   ['valorant', 'Valorant'],
   ['fortnite', 'Fortnite'],
@@ -26,38 +47,104 @@ type Res = (typeof RESOLUTIONS)[number]
 
 function specVal(p: CatalogPart, key: string): string {
   const v = p.specs?.[key]
-  return v === undefined || v === null ? '—' : String(v)
+  return v === undefined || v === null || String(v).trim() === '' ? '—' : String(v)
 }
 
 function specNum(p: CatalogPart, key: string): number {
   const v = Number(p.specs?.[key])
-  return Number.isFinite(v) ? v : 0
+  return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+function fmtBrl(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n) || n <= 0) return '—'
+  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+}
+
+function isDemoOffer(o: CatalogOffer | null | undefined): boolean {
+  if (!o) return false
+  const u = (o.url || '').toLowerCase()
+  return !u || u.includes('amostra') || u.includes('example.com')
+}
+
+function validOffer(p: CatalogPart): CatalogOffer | null {
+  const o = p.cheapest_offer
+  if (!o || !o.is_available || !(o.price_brl > 0) || isDemoOffer(o)) return null
+  return o
+}
+
+function storeLabel(o: CatalogOffer): string {
+  const u = (o.url || '').toLowerCase()
+  if (u.includes('kabum')) return 'KaBuM!'
+  if (u.includes('terabyte')) return 'Terabyte'
+  if (u.includes('mercadolivre') || u.includes('mercadolibre') || u.includes('meli')) return 'Mercado Livre'
+  if (u.includes('pichau')) return 'Pichau'
+  if (u.includes('amazon')) return 'Amazon'
+  return 'Loja'
+}
+
+function isAwin(o: CatalogOffer): boolean {
+  return Boolean(o.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
+}
+
+function OfferCell({ part }: { part: CatalogPart }) {
+  const o = validOffer(part)
+  if (!o) {
+    return <span className="mono text-xs" style={{ color: 'var(--dim2)' }}>sem oferta ativa</span>
+  }
+  const href = o.affiliate_url || o.url
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow sponsored"
+        className="btn mono text-xs font-bold whitespace-nowrap px-3 py-1.5 rounded-lg"
+        style={{ background: 'var(--accent)', color: 'var(--accent-ink)', textDecoration: 'none' }}
+      >
+        {fmtBrl(o.price_brl)} · {storeLabel(o)} →
+      </a>
+      {isAwin(o) && (
+        <a
+          href={o.url}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="mono text-[10px]"
+          style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+        >
+          direto (adblock)
+        </a>
+      )}
+    </div>
+  )
 }
 
 export default function PecasExplorer({
-  gpus,
-  cpus,
+  byCategory,
   initialCpuId,
   initialFps,
 }: {
-  gpus: CatalogPart[]
-  cpus: CatalogPart[]
+  byCategory: Record<CatKey, CatalogPart[]>
   initialCpuId: number | null
   initialFps: FpsMap
 }) {
+  const [activeCat, setActiveCat] = useState<CatKey>('gpu')
   const [res, setRes] = useState<Res>('1080p')
   const [cpuId, setCpuId] = useState<number | null>(initialCpuId)
   const [fpsByGpu, setFpsByGpu] = useState<FpsMap>(initialFps)
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState<string>('all')
+  const [onlyInStock, setOnlyInStock] = useState(false)
   const [minVram, setMinVram] = useState<number>(0)
+
+  const cpus = byCategory.cpu
+  const activeItems = byCategory[activeCat]
 
   const brands = useMemo(() => {
     const set = new Set<string>()
-    for (const g of gpus) if (g.brand) set.add(g.brand)
+    for (const item of activeItems) if (item.brand) set.add(item.brand)
     return Array.from(set).sort()
-  }, [gpus])
+  }, [activeItems])
 
   async function reloadFps(nextCpuId: number | null, nextRes: Res) {
     if (!nextCpuId) return
@@ -75,206 +162,303 @@ export default function PecasExplorer({
     }
   }
 
-  const filteredGpus = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return gpus.filter((g) => {
-      if (brand !== 'all' && g.brand !== brand) return false
-      if (minVram > 0 && specNum(g, 'vram_gb') < minVram) return false
-      if (q && !g.name.toLowerCase().includes(q) && !(g.brand ?? '').toLowerCase().includes(q)) {
-        return false
-      }
-      return true
-    })
-  }, [gpus, brand, minVram, query])
-
-  const filteredCpus = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return cpus
-    return cpus.filter(
-      (c) => c.name.toLowerCase().includes(q) || (c.brand ?? '').toLowerCase().includes(q),
-    )
-  }, [cpus, query])
+    return activeItems
+      .filter((item) => {
+        if (brand !== 'all' && item.brand !== brand) return false
+        if (onlyInStock && !validOffer(item)) return false
+        if (activeCat === 'gpu' && minVram > 0 && specNum(item, 'vram_gb') < minVram) return false
+        if (q && !item.name.toLowerCase().includes(q) && !(item.brand ?? '').toLowerCase().includes(q)) {
+          return false
+        }
+        return true
+      })
+      .sort((a, b) => {
+        const pa = validOffer(a)?.price_brl ?? 9999999
+        const pb = validOffer(b)?.price_brl ?? 9999999
+        return pa - pb
+      })
+  }, [activeItems, activeCat, brand, onlyInStock, minVram, query])
 
   const selectedCpu = cpus.find((c) => c.id === cpuId)
 
   return (
-    <>
-      {/* Banco de FPS interativo */}
-      <section className="mb-14">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
-          <div>
-            <h2 className="text-2xl mb-1" style={{ fontFamily: 'var(--font-plex), "IBM Plex Sans", sans-serif' }}>
-              Banco de FPS — estimativas em {res.toUpperCase()}
-            </h2>
-            <p className="text-sm text-secondary">
-              CPU selecionada: <strong>{selectedCpu?.name ?? '—'}</strong> · valores são{' '}
-              <strong>estimativas</strong> (âncora+escala), não medições.{' '}
-              <a href="/como-medimos" style={{ color: 'var(--accent-gold)' }}>como medimos →</a>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-              {RESOLUTIONS.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    setRes(r)
-                    reloadFps(cpuId, r)
-                  }}
-                  className="px-3 py-1.5 text-xs uppercase"
-                  style={{
-                    fontFamily: 'var(--font-plex-mono), monospace',
-                    background: res === r ? 'var(--accent)' : 'transparent',
-                    color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-
-            {cpus.length > 0 && (
-              <select
-                aria-label="CPU para simulação de FPS"
-                value={cpuId ?? ''}
-                onChange={(e) => {
-                  const nextId = Number(e.target.value) || null
-                  setCpuId(nextId)
-                  reloadFps(nextId, res)
-                }}
-                className="text-xs px-2.5 py-1.5 rounded"
+    <div>
+      {/* Menu de abas para todas as 8 categorias */}
+      <div
+        role="tablist"
+        aria-label="Categorias de peças"
+        style={{
+          display: 'flex',
+          gap: 8,
+          overflowX: 'auto',
+          paddingBottom: 6,
+          marginBottom: 20,
+          scrollbarWidth: 'none',
+        }}
+      >
+        {CATEGORIES.map((c) => {
+          const active = activeCat === c.key
+          const count = byCategory[c.key].length
+          return (
+            <button
+              key={c.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setActiveCat(c.key)
+                setBrand('all')
+                setMinVram(0)
+              }}
+              className="btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2"
+              style={{
+                background: active ? 'var(--accent)' : 'var(--bg-1)',
+                color: active ? 'var(--accent-ink)' : 'var(--text)',
+                border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
+              }}
+            >
+              <span>{c.label}</span>
+              <span
+                className="mono text-[10.5px] px-1.5 py-0.5 rounded-full"
                 style={{
-                  background: 'var(--card)',
-                  color: 'var(--text)',
-                  border: '1px solid var(--line)',
+                  background: active ? 'rgba(10,11,14,0.18)' : 'var(--bg-2)',
+                  color: active ? 'var(--accent-ink)' : 'var(--dim)',
                 }}
               >
-                {cpus.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
+                {count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
 
-        {/* Filtros de GPU */}
-        <div className="flex flex-wrap gap-2 mb-4">
+      {/* Controles de busca e filtro */}
+      <div className="card mb-5" style={{ padding: '14px 16px' }}>
+        <div className="flex flex-wrap gap-2.5 items-center">
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar GPU ou CPU (ex: RTX 4060, Ryzen)..."
-            className="text-xs px-3 py-1.5 rounded flex-1 min-w-[200px]"
-            style={{ background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--line)' }}
+            placeholder={`Buscar em ${CATEGORIES.find((c) => c.key === activeCat)?.label}...`}
+            className="text-sm px-3 py-2 rounded-lg flex-1 min-w-[200px]"
+            style={{ background: 'var(--bg-2)', color: 'var(--strong)', border: '1px solid var(--line)' }}
           />
           <select
             aria-label="Filtrar por marca"
             value={brand}
             onChange={(e) => setBrand(e.target.value)}
-            className="text-xs px-2.5 py-1.5 rounded"
-            style={{ background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--line)' }}
+            className="text-xs px-3 py-2 rounded-lg"
+            style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
           >
             <option value="all">Todas as marcas</option>
             {brands.map((b) => (
               <option key={b} value={b}>{b}</option>
             ))}
           </select>
-          <select
-            aria-label="Filtrar por VRAM mínima"
-            value={minVram}
-            onChange={(e) => setMinVram(Number(e.target.value))}
-            className="text-xs px-2.5 py-1.5 rounded"
-            style={{ background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--line)' }}
-          >
-            <option value={0}>Qualquer VRAM</option>
-            <option value={8}>8 GB+ VRAM</option>
-            <option value={12}>12 GB+ VRAM</option>
-            <option value={16}>16 GB+ VRAM</option>
-          </select>
-        </div>
 
-        <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
-          <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border, #333)' }}>
-                <th className="text-left py-2 pr-4">GPU</th>
-                {GAMES.map(([, label]) => (
-                  <th key={label} className="text-right py-2 px-3" style={{ fontFamily: 'var(--font-plex-mono), monospace' }}>
-                    {label}
-                  </th>
+          {activeCat === 'gpu' && (
+            <>
+              <select
+                aria-label="Filtrar por VRAM mínima"
+                value={minVram}
+                onChange={(e) => setMinVram(Number(e.target.value))}
+                className="text-xs px-3 py-2 rounded-lg"
+                style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
+              >
+                <option value={0}>Qualquer VRAM</option>
+                <option value={8}>8 GB+ VRAM</option>
+                <option value={12}>12 GB+ VRAM</option>
+                <option value={16}>16 GB+ VRAM</option>
+              </select>
+
+              <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
+                {RESOLUTIONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setRes(r)
+                      reloadFps(cpuId, r)
+                    }}
+                    className="mono px-2.5 py-2 text-xs uppercase"
+                    style={{
+                      background: res === r ? 'var(--accent)' : 'var(--bg-2)',
+                      color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {r}
+                  </button>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredGpus.map((g) => (
-                <tr key={g.id} style={{ borderBottom: '1px solid var(--border, #222)' }}>
-                  <td className="py-2 pr-4">
-                    <div>{g.name}</div>
-                    <div className="text-xs text-secondary">
-                      {specVal(g, 'vram_gb')}GB · {specVal(g, 'tdp_w')}W ·{' '}
-                      <a href={`/upgrade?gpu=${encodeURIComponent(g.name)}`} style={{ color: 'var(--accent-gold)' }}>
-                        simular upgrade →
-                      </a>
-                    </div>
-                  </td>
-                  {GAMES.map(([slug]) => {
-                    const v = fpsByGpu[g.id]?.[slug]
-                    return (
-                      <td key={slug} className="text-right py-2 px-3 num-mono" style={{ fontFamily: 'var(--font-plex-mono), monospace' }}>
-                        {v !== undefined ? `${Math.round(v)}` : '—'}
-                        <span className="text-secondary" style={{ fontSize: '0.7em' }}> fps ({res})</span>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-              {filteredGpus.length === 0 && (
-                <tr>
-                  <td colSpan={GAMES.length + 1} className="py-6 text-center text-xs text-secondary">
-                    Nenhuma GPU encontrada com esses filtros.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </div>
 
-      {/* Catálogo filtrado */}
-      <section>
-        <h2 className="text-2xl mb-4" style={{ fontFamily: 'var(--font-plex), "IBM Plex Sans", sans-serif' }}>
-          No catálogo ({filteredGpus.length} GPUs · {filteredCpus.length} CPUs)
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {filteredGpus.map((g) => (
-            <div key={g.id} className="card flex justify-between items-center">
-              <div>
-                <div>{g.name}</div>
-                <div className="text-xs text-secondary">{g.brand} · {specVal(g, 'vram_gb')}GB · {specVal(g, 'tdp_w')}W</div>
-              </div>
-              <div className="text-xs num-mono" style={{ fontFamily: 'var(--font-plex-mono), monospace', color: 'var(--text-mono)' }}>
-                {specVal(g, 'length_mm')}mm
-              </div>
-            </div>
-          ))}
-          {filteredCpus.map((c) => (
-            <div key={c.id} className="card flex justify-between items-center">
-              <div>
-                <div>{c.name}</div>
-                <div className="text-xs text-secondary">{c.brand} · {specVal(c, 'socket')} · {specVal(c, 'cores')}c/{specVal(c, 'threads')}t</div>
-              </div>
-              <div className="text-xs num-mono" style={{ fontFamily: 'var(--font-plex-mono), monospace', color: 'var(--text-mono)' }}>
-                {specVal(c, 'tdp_w')}W
-              </div>
-            </div>
-          ))}
+              {cpus.length > 0 && (
+                <select
+                  aria-label="CPU de referência para FPS"
+                  value={cpuId ?? ''}
+                  onChange={(e) => {
+                    const nextId = Number(e.target.value) || null
+                    setCpuId(nextId)
+                    reloadFps(nextId, res)
+                  }}
+                  className="text-xs px-2.5 py-2 rounded-lg"
+                  style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
+                >
+                  {cpus.map((c) => (
+                    <option key={c.id} value={c.id}>CPU ref.: {c.name}</option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
+
+          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: 'var(--dim)' }}>
+            <input
+              type="checkbox"
+              checked={onlyInStock}
+              onChange={(e) => setOnlyInStock(e.target.checked)}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            Só com oferta ativa
+          </label>
         </div>
-      </section>
-    </>
+      </div>
+
+      {/* ── ABA GPU: mantém FPS estimado + métricas fundamentais + preço/CTA ── */}
+      {activeCat === 'gpu' && (
+        <section>
+          <div className="proof-strip mono mb-4">
+            <span>✓ FPS estimado em {res.toUpperCase()} com {selectedCpu?.name ?? 'CPU ref.'} (anchor+scale · Tom&apos;s Hardware)</span>
+            <span>· <a href="/monitor" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Qual monitor combina?</a></span>
+            <span>· <a href="/fonte" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Calcular fonte</a></span>
+          </div>
+
+          <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
+            <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--line)' }}>
+                  <th className="text-left py-2.5 pr-4">Placa de vídeo</th>
+                  {GAMES.map(([, label]) => (
+                    <th key={label} className="text-right py-2.5 px-2.5 mono text-xs" style={{ color: 'var(--dim)' }}>
+                      {label}
+                    </th>
+                  ))}
+                  <th className="text-right py-2.5 pl-4 mono text-xs" style={{ color: 'var(--dim)' }}>Menor oferta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((g) => (
+                  <tr key={g.id} style={{ borderBottom: '1px solid var(--line2)' }}>
+                    <td className="py-3 pr-4">
+                      <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{g.name}</div>
+                      <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim)' }}>
+                        {specVal(g, 'vram_gb')}GB VRAM · {specVal(g, 'tdp_w')}W · {specVal(g, 'length_mm')}mm ·{' '}
+                        <a href={`/upgrade?tab=gpu&gpu=${encodeURIComponent(g.name)}`} style={{ color: 'var(--accent-2)' }}>
+                          simular upgrade →
+                        </a>
+                      </div>
+                    </td>
+                    {GAMES.map(([slug]) => {
+                      const v = fpsByGpu[g.id]?.[slug]
+                      return (
+                        <td key={slug} className="text-right py-3 px-2.5 mono" style={{ color: 'var(--strong)' }}>
+                          {v !== undefined ? `${Math.round(v)}` : '—'}
+                          <span style={{ color: 'var(--dim2)', fontSize: '0.72em' }}> fps ({res})</span>
+                        </td>
+                      )
+                    })}
+                    <td className="text-right py-3 pl-4">
+                      <OfferCell part={g} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* ── DEMAIS 7 CATEGORIAS: métricas fundamentais do segmento + oferta real ── */}
+      {activeCat !== 'gpu' && (
+        <section className="flex flex-col gap-2.5">
+          {filtered.map((item) => {
+            const o = validOffer(item)
+            const metrics: Array<{ label: string; value: string }> = []
+
+            if (activeCat === 'cpu') {
+              metrics.push({ label: 'Socket', value: specVal(item, 'socket') })
+              const c = specNum(item, 'cores'), t = specNum(item, 'threads')
+              metrics.push({ label: 'Núcleos', value: c && t ? `${c}c / ${t}t` : '—' })
+              metrics.push({ label: 'TDP', value: specNum(item, 'tdp_w') ? `${specNum(item, 'tdp_w')}W` : '—' })
+            } else if (activeCat === 'motherboard') {
+              metrics.push({ label: 'Socket', value: specVal(item, 'socket') })
+              metrics.push({ label: 'Formato', value: specVal(item, 'form_factor') })
+              metrics.push({ label: 'Memória', value: specVal(item, 'ram_type') })
+            } else if (activeCat === 'ram') {
+              const cap = specNum(item, 'capacity_gb')
+              const layout = specVal(item, 'layout')
+              metrics.push({ label: 'Capacidade', value: cap ? `${cap} GB (${layout})` : '—' })
+              metrics.push({ label: 'Tipo / Freq.', value: `${specVal(item, 'type')} · ${specVal(item, 'speed_mts')} MT/s` })
+              metrics.push({ label: 'R$/GB', value: o && cap ? fmtBrl(o.price_brl / cap) : '—' })
+            } else if (activeCat === 'storage') {
+              const cap = specNum(item, 'capacity_gb')
+              metrics.push({ label: 'Capacidade', value: cap >= 1000 ? `${cap / 1000} TB` : cap ? `${cap} GB` : '—' })
+              metrics.push({ label: 'Interface', value: specVal(item, 'interface') })
+              metrics.push({ label: 'R$/TB', value: o && cap ? fmtBrl(o.price_brl / (cap / 1000)) : '—' })
+            } else if (activeCat === 'psu') {
+              const w = specNum(item, 'wattage_w') || specNum(item, 'watts')
+              metrics.push({ label: 'Potência', value: w ? `${w}W` : '—' })
+              metrics.push({ label: 'Selo', value: specVal(item, 'efficiency') !== '—' ? specVal(item, 'efficiency') : specVal(item, 'rating') })
+              metrics.push({ label: 'R$/100W', value: o && w ? fmtBrl((o.price_brl / w) * 100) : '—' })
+            } else if (activeCat === 'case') {
+              metrics.push({ label: 'Placa máx.', value: specVal(item, 'max_mobo') !== '—' ? specVal(item, 'max_mobo') : specVal(item, 'form_factor') })
+              const mg = specNum(item, 'max_gpu_length_mm') || specNum(item, 'max_gpu_mm')
+              metrics.push({ label: 'GPU máx.', value: mg ? `${Math.round(mg)} mm` : '—' })
+              metrics.push({ label: 'Fluxo de ar', value: specVal(item, 'airflow_class') })
+            } else if (activeCat === 'cooler') {
+              const ct = specVal(item, 'cooler_type')
+              metrics.push({ label: 'Tipo', value: ct.startsWith('aio') ? 'Water Cooler AIO' : ct !== '—' ? 'Air Cooler' : '—' })
+              const dim = specNum(item, 'radiator_mm') || specNum(item, 'height_mm')
+              metrics.push({ label: ct.startsWith('aio') ? 'Radiador' : 'Altura', value: dim ? `${Math.round(dim)} mm` : '—' })
+              metrics.push({ label: 'TDP máx.', value: specNum(item, 'tdp_rating_w') ? `${specNum(item, 'tdp_rating_w')}W` : '—' })
+            }
+
+            return (
+              <div
+                key={item.id}
+                className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center"
+                style={{ padding: '14px 18px' }}
+              >
+                <div className="md:col-span-4 min-w-0">
+                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{item.name}</div>
+                  <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim2)' }}>
+                    {item.brand ?? '—'} · {item.sku}
+                  </div>
+                </div>
+                <div className="md:col-span-5 grid grid-cols-3 gap-2">
+                  {metrics.map((m) => (
+                    <div key={m.label} className="rounded-lg px-2.5 py-1.5" style={{ background: 'var(--bg-2)' }}>
+                      <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--dim2)' }}>{m.label}</div>
+                      <div className="mono text-xs font-semibold mt-0.5" style={{ color: 'var(--strong)' }}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="md:col-span-3 flex justify-start md:justify-end">
+                  <OfferCell part={item} />
+                </div>
+              </div>
+            )
+          })}
+
+          {filtered.length === 0 && (
+            <div className="card text-center text-sm" style={{ color: 'var(--dim)' }}>
+              Nenhuma peça encontrada com esses filtros.
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   )
 }
