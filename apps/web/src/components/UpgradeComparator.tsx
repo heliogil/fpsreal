@@ -33,7 +33,7 @@ const GAMES: ReadonlyArray<readonly [string, string]> = [
   ['fortnite', 'Fortnite'],
   ['gta-v', 'GTA V'],
   ['cyberpunk-2077', 'Cyberpunk'],
-  ['elden-ring', 'Elden Ring'],
+  ['rdr2', 'RDR2'],
 ]
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string; hint: string }> = [

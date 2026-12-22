@@ -39,7 +39,7 @@ const GAMES: ReadonlyArray<readonly [string, string]> = [
   ['valorant', 'Valorant'],
   ['fortnite', 'Fortnite'],
   ['cyberpunk-2077', 'Cyberpunk'],
-  ['elden-ring', 'Elden Ring'],
+  ['rdr2', 'RDR2'],
 ]
 
 const RESOLUTIONS = ['1080p', '1440p', '4k'] as const
