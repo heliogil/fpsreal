@@ -14,7 +14,7 @@ import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
 import MonitorRecommendation from '@/components/MonitorRecommendation'
 import { REFERENCE_GAMES } from '@/lib/metrics'
 import type { BuildComponents } from '@/lib/repositories/types'
-import { gameLabel } from '@/lib/labels'
+import { gameLabel, partSpecsSummary } from '@/lib/labels'
 
 export const revalidate = 3600  // ISR: renderiza na 1a request, cacheia por 1h
 
@@ -371,6 +371,12 @@ export default async function BuildDetailPage(props: PageProps) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 10, letterSpacing: '.05em', color: 'var(--dim2)', marginBottom: 3 }}>{label.toUpperCase()}</div>
                   <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--strong)' }}>{product.name}</div>
+                  {(() => {
+                    const summary = partSpecsSummary(slot, product.specs)
+                    return summary ? (
+                      <div className="mono" style={{ fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>{summary}</div>
+                    ) : null
+                  })()}
                 </div>
                 <div style={{ textAlign: 'right', flex: 'none' }}>
                   <div className="mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)' }}>{offer ? fmtR(offer.price_brl) : '—'}</div>

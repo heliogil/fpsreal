@@ -6,7 +6,7 @@ import {
 import type { LiveProduct } from '@/lib/live-server'
 import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
 import { REFERENCE_GAMES } from '@/lib/metrics'
-import { gameLabel } from '@/lib/labels'
+import { gameLabel, partSpecsSummary } from '@/lib/labels'
 import { budgetSlug, fmtBudget, getBudgetPicks, groupPicks, mesAno, parseBudgetSlug } from '@/lib/melhor'
 
 export const revalidate = 3600
@@ -165,6 +165,12 @@ export default async function MelhorPcAte(props: PageProps) {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 11.5, color: 'var(--dim2)', letterSpacing: '.05em' }}>{label.toUpperCase()}</div>
                     <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{product.name}</div>
+                    {(() => {
+                      const summary = partSpecsSummary(slot, product.specs)
+                      return summary ? (
+                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>{summary}</div>
+                      ) : null
+                    })()}
                   </div>
                   <div style={{ textAlign: 'right', flex: 'none' }}>
                     <div className="mono" style={{ fontWeight: 600 }}>{offer ? fmtR(offer.price_brl) : '—'}</div>
