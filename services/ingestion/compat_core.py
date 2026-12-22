@@ -33,6 +33,47 @@ RULE_LABEL = {
     "ram_speed_headroom": "velocidade da RAM",
 }
 
+REQUIRED_COMPAT_SPECS: Dict[str, tuple[str, ...]] = {
+    "cpu": ("socket", "tdp_w"),
+    "motherboard": ("socket", "ram_type", "form_factor"),
+    "ram": ("type", "speed_mts"),
+    "cooler": ("sockets", "tdp_rating_w", "height_mm"),
+}
+
+CRITICAL_CHECK_LABELS = frozenset({
+    "soquete",
+    "tipo de RAM",
+    "cooler monta",
+    "placa cabe",
+})
+
+
+def has_required_compat_specs(category: str, specs: Optional[dict]) -> bool:
+    """True se a peça possui todos os campos mínimos de compatibilidade.
+
+    Em categorias críticas (cpu, motherboard, ram, cooler), specs={} ou campo
+    obrigatório ausente/vazio exclui o SKU de builds, crown_reis e
+    best_by_budget — impedindo aprovação silenciosa por status 'unknown'.
+    """
+    required = REQUIRED_COMPAT_SPECS.get(category)
+    if not required:
+        return True
+    if not isinstance(specs, dict) or not specs:
+        return False
+    for key in required:
+        val = specs.get(key)
+        if val is None or val == "" or val == []:
+            return False
+    return True
+
+
+def has_unknown_critical_check(result: dict) -> bool:
+    """True se alguma checagem crítica de compatibilidade ficou como 'unknown'."""
+    return any(
+        c.get("status") == "unknown" and c.get("label") in CRITICAL_CHECK_LABELS
+        for c in result.get("checks", [])
+    )
+
 
 @dataclass(frozen=True)
 class Part:

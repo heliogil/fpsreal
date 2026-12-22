@@ -97,3 +97,61 @@ def test_air_raises_when_api_stays_down(monkeypatch):
     monkeypatch.setattr(C, "_airflow", lambda parts: None)
     with pytest.raises(C.AirflowUnavailable):
         C._air({}, sleep=lambda s: None)
+
+
+# --- trava sistêmica: specs vazias/incompletas em categorias críticas ---------
+def test_crown_rejects_empty_specs():
+    """Trava permanente: CPU, placa-mãe, RAM ou cooler com specs={} ou sem
+    campos obrigatórios de compatibilidade nunca entram em coroação/builds."""
+    from types import SimpleNamespace
+    from compat_core import has_required_compat_specs
+    from seed.crown_reis import is_combo_clean, is_part_eligible
+
+    rules = [
+        SimpleNamespace(
+            rule_type="socket_match", category_a="cpu", attribute_a="socket",
+            operator="equals", category_b="motherboard", attribute_b="socket",
+            severity="error", message_template="{a_name} ({a_val}) != {b_name} ({b_val})",
+        ),
+        SimpleNamespace(
+            rule_type="ram_type_match", category_a="ram", attribute_a="type",
+            operator="equals", category_b="motherboard", attribute_b="ram_type",
+            severity="error", message_template="{a_name} ({a_val}) != {b_name} ({b_val})",
+        ),
+        SimpleNamespace(
+            rule_type="cooler_socket_match", category_a="cpu", attribute_a="socket",
+            operator="in", category_b="cooler", attribute_b="sockets",
+            severity="error", message_template="{a_name} ({a_val}) not in {b_name}",
+        ),
+    ]
+
+    valid = {
+        "cpu": {"name": "Ryzen 5 5600", "specs": {"socket": "AM4", "tdp_w": 65}},
+        "motherboard": {"name": "ASUS TUF B550M-Plus", "specs": {"socket": "AM4", "ram_type": "DDR4", "form_factor": "mATX"}},
+        "ram": {"name": "Crucial 8GB DDR4", "specs": {"type": "DDR4", "speed_mts": 3200}},
+        "cooler": {"name": "DeepCool AG400", "specs": {"sockets": ["AM4", "AM5"], "tdp_rating_w": 220, "height_mm": 150}},
+    }
+
+    # Baseline válido passa
+    assert is_combo_clean(valid, rules) is True
+
+    # Cada categoria crítica com specs={} é rejeitada
+    for cat in ("cpu", "motherboard", "ram", "cooler"):
+        assert has_required_compat_specs(cat, {}) is False
+        assert is_part_eligible(cat, "cpu-r5-5600" if cat == "cpu" else "sku-test", {}) is False
+        bad = {k: dict(v) for k, v in valid.items()}
+        bad[cat] = {"name": valid[cat]["name"], "specs": {}}
+        assert is_combo_clean(bad, rules) is False, f"{cat} com specs={{}} passou!"
+
+    # Campos parciais obrigatórios ausentes também são rejeitados
+    assert has_required_compat_specs("cpu", {"socket": "AM5"}) is False  # falta tdp_w
+    assert has_required_compat_specs("motherboard", {"socket": "AM4", "ram_type": "DDR4"}) is False  # falta form_factor
+    assert has_required_compat_specs("ram", {"type": "DDR4"}) is False  # falta speed_mts
+    assert has_required_compat_specs("cooler", {"sockets": ["AM4"], "height_mm": 150}) is False  # falta tdp_rating_w
+
+    # Regressão real de 22/12/2026: AM5 + mb-b550m-tuf (AM4/DDR4) + DDR4 é bloqueado
+    am5_bad = {
+        **valid,
+        "cpu": {"name": "Ryzen 5 7600", "specs": {"socket": "AM5", "tdp_w": 65}},
+    }
+    assert is_combo_clean(am5_bad, rules) is False

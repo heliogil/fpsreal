@@ -21,9 +21,9 @@ import json
 import sys
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from compat_core import Part, evaluate
+from compat_core import has_required_compat_specs
 from seed.crown_reis import (MAX_AIR_CALLS_PER_PAIR, SLOTS, AirflowUnavailable, _air, _connect,
-                             _Rule, geomean, pick_rei)
+                             _Rule, geomean, is_combo_clean, is_part_eligible, pick_rei)
 from seed.performance_data import CPU_CALIBRATION
 from tiers import MIN_AIRFLOW, RANK_GAMES, RANK_RESOLUTION, Tier
 
@@ -69,7 +69,9 @@ def _load(cur) -> List[Pair]:
                    WHERE p.is_active GROUP BY p.id""")
     by_cat: Dict[str, List[dict]] = {}
     for pid, sku, name, cat, specs, price in cur.fetchall():
-        if cat == "cpu" and sku not in CPU_CALIBRATION:
+        if not has_required_compat_specs(cat, specs or {}):
+            continue
+        if not is_part_eligible(cat, sku, specs or {}):
             continue
         by_cat.setdefault(cat, []).append(
             {"id": pid, "sku": sku, "name": name, "cat": cat, "specs": specs or {}, "price": float(price)})
@@ -86,8 +88,7 @@ def _load(cur) -> List[Pair]:
     rules = [_Rule(r) for r in cur.fetchall()]
 
     def clean(parts: dict) -> bool:
-        r = evaluate({k: Part(name=v["name"], specs=v["specs"]) for k, v in parts.items()}, rules)
-        return not r["errors"] and not r["warnings"]
+        return is_combo_clean(parts, rules)
 
     plat = [x for x in itertools.product(by_cat["cpu"], by_cat["motherboard"], by_cat["ram"], by_cat["cooler"])
             if clean(dict(zip(("cpu", "motherboard", "ram", "cooler"), x)))]

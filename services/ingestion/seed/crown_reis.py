@@ -30,7 +30,7 @@ import time
 import urllib.request
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from compat_core import Part, evaluate
+from compat_core import Part, evaluate, has_required_compat_specs, has_unknown_critical_check
 from seed.performance_data import CPU_CALIBRATION
 from tiers import MIN_AIRFLOW, RANK_GAMES, RANK_RESOLUTION, TIERS, Tier
 
@@ -163,6 +163,25 @@ def run(apply: bool) -> int:
         return 3
 
 
+def is_part_eligible(cat: str, sku: str, specs: Optional[dict]) -> bool:
+    """Elegibilidade do SKU para entrar em coroação/builds automáticas."""
+    if not has_required_compat_specs(cat, specs):
+        return False
+    if cat == "cpu" and sku not in CPU_CALIBRATION:
+        return False  # FPS desta CPU é palpite — não pode ser Rei
+    return True
+
+
+def is_combo_clean(parts: dict, rules: List) -> bool:
+    """True somente se todos os SKUs têm specs críticas e a avaliação não tem
+    erros, avisos nem checagens críticas com status 'unknown'."""
+    for cat, item in parts.items():
+        if not has_required_compat_specs(cat, item.get("specs")):
+            return False
+    r = evaluate({k: Part(name=v["name"], specs=v["specs"]) for k, v in parts.items()}, rules)
+    return not r["errors"] and not r["warnings"] and not has_unknown_critical_check(r)
+
+
 def _run(apply: bool) -> int:
     con = _connect()
     cur = con.cursor()
@@ -173,12 +192,18 @@ def _run(apply: bool) -> int:
                    WHERE p.is_active GROUP BY p.id""")
     prods: Dict[int, dict] = {}
     by_cat: Dict[str, List[dict]] = {}
+    excluded_specs: List[str] = []
     for pid, sku, name, cat, specs, price in cur.fetchall():
         d = {"id": pid, "sku": sku, "name": name, "cat": cat, "specs": specs or {}, "price": float(price)}
         prods[pid] = d
-        if cat == "cpu" and sku not in CPU_CALIBRATION:
-            continue  # FPS desta CPU é palpite — não pode ser Rei
+        if not has_required_compat_specs(cat, d["specs"]):
+            excluded_specs.append(f"{cat}:{sku}")
+            continue
+        if not is_part_eligible(cat, sku, d["specs"]):
+            continue
         by_cat.setdefault(cat, []).append(d)
+    if excluded_specs:
+        print(f"specs incompletas (excluídos da coroação): {len(excluded_specs)} — {', '.join(sorted(excluded_specs))}")
 
     cur.execute("""SELECT cpu_id, gpu_id, game_slug, fps_estimate FROM fps_estimates
                    WHERE resolution=%s AND preset='high' AND game_slug = ANY(%s)""",
@@ -196,8 +221,7 @@ def _run(apply: bool) -> int:
     rules = [_Rule(r) for r in cur.fetchall()]
 
     def clean(parts: dict) -> bool:
-        r = evaluate({k: Part(name=v["name"], specs=v["specs"]) for k, v in parts.items()}, rules)
-        return not r["errors"] and not r["warnings"]
+        return is_combo_clean(parts, rules)
 
     plat = [x for x in itertools.product(by_cat["cpu"], by_cat["motherboard"], by_cat["ram"], by_cat["cooler"])
             if clean(dict(zip(("cpu", "motherboard", "ram", "cooler"), x)))]
