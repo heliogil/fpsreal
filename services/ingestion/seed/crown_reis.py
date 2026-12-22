@@ -254,7 +254,9 @@ def _run(apply: bool) -> int:
         cur_fps = avg(cur_ids["cpu"], cur_ids["gpu"]) or 0
         cur_total = float(row[11] or 0)
         best = pick_rei(pairs, tier)
-        print(f"[{tier.key}] {tier.label}: atual {prods[cur_ids['cpu']]['name']} + {prods[cur_ids['gpu']]['name']}"
+        cur_cpu_name = prods[cur_ids["cpu"]]["name"] if cur_ids["cpu"] in prods else f"id={cur_ids['cpu']}"
+        cur_gpu_name = prods[cur_ids["gpu"]]["name"] if cur_ids["gpu"] in prods else f"id={cur_ids['gpu']}"
+        print(f"[{tier.key}] {tier.label}: atual {cur_cpu_name} + {cur_gpu_name}"
               f" · R$ {cur_total:,.0f} · {cur_fps:.0f} FPS")
         if best is None:
             print("    sem candidata válida nesta faixa — mantém a atual (só o nome é atualizado)")
