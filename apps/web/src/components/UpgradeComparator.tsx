@@ -130,6 +130,15 @@ function offerHref(p: UpgradeProduct): string | null {
   return o.affiliate_url || o.url || null
 }
 
+function directStoreHref(p: UpgradeProduct): string | null {
+  const o = p.cheapest_offer
+  if (!o || !o.is_available || !o.url) return null
+  if (o.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com')) {
+    return o.url
+  }
+  return null
+}
+
 export default function UpgradeComparator({
   gpus,
   cpus,
@@ -759,16 +768,28 @@ export default function UpgradeComparator({
                         </div>
                       </div>
                       {href && (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow sponsored"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                          style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
-                        >
-                          ver oferta →
-                        </a>
+                        <div className="flex flex-col items-end gap-1" onClick={(e) => e.stopPropagation()}>
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow sponsored"
+                            className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
+                            style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                          >
+                            ver oferta →
+                          </a>
+                          {directStoreHref(r.product) && (
+                            <a
+                              href={directStoreHref(r.product) as string}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                              className="text-[10px]"
+                              style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                            >
+                              direto (adblock)
+                            </a>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -863,16 +884,28 @@ export default function UpgradeComparator({
                         </div>
                       </div>
                       {href && (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow sponsored"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
-                          style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
-                        >
-                          ver oferta →
-                        </a>
+                        <div className="flex flex-col items-end gap-1" onClick={(e) => e.stopPropagation()}>
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow sponsored"
+                            className="text-xs whitespace-nowrap px-2.5 py-1.5 rounded-lg"
+                            style={{ border: '1px solid var(--accent-dim)', color: 'var(--accent-2)' }}
+                          >
+                            ver oferta →
+                          </a>
+                          {directStoreHref(r.product) && (
+                            <a
+                              href={directStoreHref(r.product) as string}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                              className="text-[10px]"
+                              style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                            >
+                              direto (adblock)
+                            </a>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

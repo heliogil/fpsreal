@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Syne, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google'
+import { Syne, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import Script from 'next/script'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -11,13 +11,14 @@ import { adsConfig } from '@/lib/ads'
 // isso o CSP 'self' chega. Vazio ⇒ nada é carregado. Lido no build da imagem.
 const UMAMI_ID = process.env.UMAMI_WEBSITE_ID?.trim()
 
-// Syne só no logo (marca); títulos e texto em IBM Plex Sans — menos distorção
+// Syne exclusivo no logo; Plus Jakarta Sans para UI/editorial (Oura/Frame.io);
+// JetBrains Mono para telemetria tabular (FPS, R$, W, mm, Hz).
 const syne = Syne({ subsets: ['latin'], weight: ['800'], variable: '--font-syne', display: 'swap' })
-const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' })
-const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-plex-mono', display: 'swap' })
+const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' })
+const jbMono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-mono', display: 'swap' })
 
 export const viewport: Viewport = {
-  themeColor: '#C9A24B',
+  themeColor: '#D4AF5A',
 }
 
 export const metadata: Metadata = {
@@ -55,7 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // anúncios desligados por padrão: sem ADSENSE_CLIENT no ambiente, nada muda
   const ads = adsConfig()
   return (
-    <html lang="pt-BR" data-theme="dark" className={`${syne.variable} ${plex.variable} ${plexMono.variable}`}>
+    <html lang="pt-BR" data-theme="dark" className={`${syne.variable} ${jakarta.variable} ${jbMono.variable}`}>
       <body>
         {UMAMI_ID && (
           <Script src="/u/script.js" data-website-id={UMAMI_ID} data-host-url="/u" strategy="afterInteractive" />
@@ -74,20 +75,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/" style={{ fontSize: 19 }}>
               <CrownWordmark />
             </a>
-            <nav className="site-nav" style={{ display: 'flex', gap: 24, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
-              <a className="navlink" href="/#challengers" style={{ color: 'inherit' }}>Builds curadas</a>
-              <a className="navlink" href="/melhor-pc-gamer" style={{ color: 'inherit' }}>PC por orçamento</a>
+            <nav className="site-nav" style={{ display: 'flex', gap: 22, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
+              <a className="navlink" href="/#challengers" style={{ color: 'inherit' }}>Builds</a>
+              <a className="navlink" href="/melhor-pc-gamer" style={{ color: 'inherit' }}>Por orçamento</a>
+              <a className="navlink" href="/montar" style={{ color: 'inherit' }}>Montar PC</a>
+              <a className="navlink" href="/upgrade" style={{ color: 'inherit' }}>Upgrade</a>
               <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças & FPS</a>
-              <a className="navlink" href="/como-medimos" style={{ color: 'inherit' }}>Como medimos o FPS</a>
             </nav>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <ThemeToggle />
               <a
                 className="btn"
                 href="/wizard"
-                style={{ background: 'var(--accent)', color: 'var(--accent-ink)', font: "600 13.5px var(--font-plex), 'IBM Plex Sans'", padding: '10px 18px', borderRadius: 8 }}
+                style={{ background: 'var(--accent)', color: 'var(--accent-ink)', font: "600 13.5px var(--font-sans), 'Plus Jakarta Sans'", padding: '10px 18px', borderRadius: 8 }}
               >
-                Montar minha build
+                Guia rápido
               </a>
             </div>
           </header>
@@ -103,6 +105,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 🤝 Alguns links são de afiliado — se você comprar por eles, a gente ganha comissão da loja.
                 O preço para você <strong style={{ color: 'var(--dim)' }}>não muda</strong>, e isso nunca reordena o ranking.
                 <br />
+                <a href="/como-medimos" style={{ color: 'inherit', textDecoration: 'underline' }}>Como medimos o FPS</a>
+                {' · '}
+                <a href="/meu-pc" style={{ color: 'inherit', textDecoration: 'underline' }}>Meu PC atual</a>
+                {' · '}
                 <a href="/privacidade" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacidade</a>
                 {' · '}
                 <a href="/termos" style={{ color: 'inherit', textDecoration: 'underline' }}>Termos de uso</a>

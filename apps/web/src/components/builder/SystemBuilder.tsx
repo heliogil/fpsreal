@@ -1,0 +1,689 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { partSpecsSummary } from '@/lib/labels'
+
+export type BuilderOffer = {
+  merchant_id: number
+  price_brl: number
+  url: string
+  affiliate_url: string | null
+  is_available: boolean
+}
+
+export type BuilderProduct = {
+  id: number
+  sku: string
+  name: string
+  category: string
+  brand: string | null
+  specs: Record<string, unknown>
+  cheapest_offer?: BuilderOffer | null
+}
+
+type SlotKey = 'cpu' | 'gpu' | 'motherboard' | 'ram' | 'storage' | 'psu' | 'case' | 'cooler'
+type Res = '1080p' | '1440p' | '4k'
+type FpsByGpu = Record<number, Record<string, number>>
+
+type CompatCheck = { label: string; status: string; message?: string }
+type CompatResult = { errors: string[]; warnings: string[]; checks: CompatCheck[] }
+
+const SLOTS: ReadonlyArray<{ key: SlotKey; label: string; hint: string }> = [
+  { key: 'cpu', label: 'Processador', hint: 'AMD / Intel' },
+  { key: 'gpu', label: 'Placa de vídeo', hint: 'NVIDIA / AMD' },
+  { key: 'motherboard', label: 'Placa-mãe', hint: 'Socket & RAM' },
+  { key: 'ram', label: 'Memória RAM', hint: 'Capacidade & canal' },
+  { key: 'storage', label: 'Armazenamento', hint: 'SSD NVMe' },
+  { key: 'psu', label: 'Fonte', hint: 'Folga de potência' },
+  { key: 'case', label: 'Gabinete', hint: 'Fluxo de ar & folga' },
+  { key: 'cooler', label: 'Cooler', hint: 'Ar ou AIO' },
+]
+
+const RESOLUTIONS: Res[] = ['1080p', '1440p', '4k']
+const REF_GAMES = ['valorant', 'cs2', 'fortnite', 'gta-v']
+
+function geomean(vals: number[]): number | null {
+  const pos = vals.filter((v) => Number.isFinite(v) && v > 0)
+  if (!pos.length) return null
+  return Math.exp(pos.reduce((a, b) => a + Math.log(b), 0) / pos.length)
+}
+
+function fmtBrl(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n) || n <= 0) return '—'
+  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+}
+
+function specStr(p: BuilderProduct | null | undefined, k: string): string {
+  const v = p?.specs?.[k]
+  return v === undefined || v === null ? '' : String(v).trim()
+}
+
+function specNum(p: BuilderProduct | null | undefined, k: string): number {
+  const v = Number(p?.specs?.[k])
+  return Number.isFinite(v) && v > 0 ? v : 0
+}
+
+function storeLabel(o: BuilderOffer | null | undefined): string {
+  if (!o) return ''
+  const u = (o.url || '').toLowerCase()
+  if (u.includes('kabum')) return 'KaBuM!'
+  if (u.includes('terabyte')) return 'Terabyte'
+  if (u.includes('pichau')) return 'Pichau'
+  if (u.includes('amazon')) return 'Amazon'
+  return 'loja'
+}
+
+function isAwinLink(o: BuilderOffer | null | undefined): boolean {
+  return Boolean(o?.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
+}
+
+export default function SystemBuilder({
+  catalog,
+  initialSelection,
+  initialRes,
+  initialFps,
+}: {
+  catalog: Record<SlotKey, BuilderProduct[]>
+  initialSelection: Record<SlotKey, number | null>
+  initialRes: Res
+  initialFps: Record<string, FpsByGpu>
+}) {
+  const [sel, setSel] = useState<Record<SlotKey, number | null>>(initialSelection)
+  const [res, setRes] = useState<Res>(initialRes)
+  const [fpsCache, setFpsCache] = useState<Record<string, FpsByGpu>>(initialFps)
+  const [compat, setCompat] = useState<CompatResult | null>(null)
+  const [showCompat, setShowCompat] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  // Drawer state (Frame.io V4 style)
+  const [drawerSlot, setDrawerSlot] = useState<SlotKey | null>(null)
+  const [drawerQuery, setDrawerQuery] = useState('')
+  const [drawerBrand, setDrawerBrand] = useState('all')
+  const [drawerOnlyInStock, setDrawerOnlyInStock] = useState(false)
+  const [drawerOnlyCompat, setDrawerOnlyCompat] = useState(true)
+  const [drawerSort, setDrawerSort] = useState<'price_asc' | 'price_desc' | 'fps_desc'>('price_asc')
+
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE || '/api'
+
+  const byId = useMemo(() => {
+    const map = new Map<number, BuilderProduct>()
+    for (const list of Object.values(catalog)) {
+      for (const p of list) map.set(p.id, p)
+    }
+    return map
+  }, [catalog])
+
+  const picked = useMemo(() => {
+    const out = {} as Record<SlotKey, BuilderProduct | null>
+    for (const s of SLOTS) {
+      const id = sel[s.key]
+      out[s.key] = id ? byId.get(id) ?? null : null
+    }
+    return out
+  }, [sel, byId])
+
+  // Sync URL permalink silently (PCPartPicker style)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const qs = new URLSearchParams()
+    for (const s of SLOTS) {
+      if (sel[s.key]) qs.set(s.key, String(sel[s.key]))
+    }
+    if (res !== '1080p') qs.set('res', res)
+    const nextUrl = `/montar?${qs.toString()}`
+    window.history.replaceState(null, '', nextUrl)
+  }, [sel, res])
+
+  // Fetch FPS for active CPU + res (and all CPUs when CPU drawer opens)
+  useEffect(() => {
+    const cpuId = sel.cpu
+    const needed = drawerSlot === 'cpu'
+      ? catalog.cpu.map((c) => c.id)
+      : cpuId ? [cpuId] : []
+    const missing = needed.filter((id) => !fpsCache[`${id}:${res}`])
+    if (!missing.length) return
+    let active = true
+    Promise.all(
+      missing.map(async (id) => {
+        try {
+          const r = await fetch(`${apiBase}/fps/by-cpu?cpu=${id}&res=${res}`)
+          if (!r.ok) return null
+          const bulk = (await r.json()) as Record<string, Record<string, number>>
+          const mapped: FpsByGpu = {}
+          for (const [gid, games] of Object.entries(bulk)) mapped[Number(gid)] = games
+          return [`${id}:${res}`, mapped] as const
+        } catch {
+          return null
+        }
+      }),
+    ).then((entries) => {
+      if (!active) return
+      setFpsCache((prev) => {
+        const next = { ...prev }
+        for (const e of entries) if (e) next[e[0]] = e[1]
+        return next
+      })
+    })
+    return () => { active = false }
+  }, [sel.cpu, res, drawerSlot, catalog.cpu, fpsCache, apiBase])
+
+  // Live compatibility check via API
+  useEffect(() => {
+    const components: Record<string, number> = {}
+    for (const s of SLOTS) {
+      if (sel[s.key]) components[`${s.key}_id`] = sel[s.key] as number
+    }
+    if (Object.keys(components).length < 2) {
+      setCompat(null)
+      return
+    }
+    let active = true
+    fetch(`${apiBase}/compatibility/check`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ components }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return
+        setCompat({
+          errors: Array.isArray(data.errors) ? data.errors : [],
+          warnings: Array.isArray(data.warnings) ? data.warnings : [],
+          checks: Array.isArray(data.checks) ? data.checks : [],
+        })
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [sel, apiBase])
+
+  // Metrics
+  const totalPrice = useMemo(() => {
+    let sum = 0
+    let realCount = 0
+    for (const s of SLOTS) {
+      const o = picked[s.key]?.cheapest_offer
+      if (o && o.is_available && o.price_brl > 0) {
+        sum += o.price_brl
+        realCount++
+      }
+    }
+    return { sum, realCount }
+  }, [picked])
+
+  const wattage = useMemo(() => {
+    const cpuW = specNum(picked.cpu, 'tdp_w')
+    const gpuW = specNum(picked.gpu, 'tdp_w')
+    const est = cpuW + gpuW + (cpuW || gpuW ? 65 : 0)
+    const psuW = specNum(picked.psu, 'wattage_w') || specNum(picked.psu, 'watts')
+    const headroom = psuW > 0 && est > 0 ? Math.round((1 - est / psuW) * 100) : null
+    return { est, psuW, headroom }
+  }, [picked.cpu, picked.gpu, picked.psu])
+
+  const avgFps = useMemo(() => {
+    if (!sel.cpu || !sel.gpu) return null
+    const map = fpsCache[`${sel.cpu}:${res}`]?.[sel.gpu]
+    if (!map) return null
+    const refVals = REF_GAMES.map((g) => map[g]).filter((v) => v > 0)
+    return geomean(refVals.length ? refVals : Object.values(map))
+  }, [sel.cpu, sel.gpu, res, fpsCache])
+
+  const costPerFps = avgFps && totalPrice.sum > 0 ? totalPrice.sum / avgFps : null
+
+  function openDrawer(slot: SlotKey) {
+    setDrawerSlot(slot)
+    setDrawerQuery('')
+    setDrawerBrand('all')
+    setDrawerSort(slot === 'gpu' || slot === 'cpu' ? 'fps_desc' : 'price_asc')
+  }
+
+  function handleCopyLink() {
+    if (typeof window === 'undefined') return
+    navigator.clipboard?.writeText(window.location.href).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2200)
+    }).catch(() => {})
+  }
+
+  // Drawer candidates
+  const drawerBrands = useMemo(() => {
+    if (!drawerSlot) return []
+    const s = new Set<string>()
+    for (const p of catalog[drawerSlot]) if (p.brand) s.add(p.brand)
+    return Array.from(s).sort()
+  }, [drawerSlot, catalog])
+
+  const drawerItems = useMemo(() => {
+    if (!drawerSlot) return []
+    const q = drawerQuery.trim().toLowerCase()
+    const curCpuSock = specStr(picked.cpu, 'socket').toUpperCase()
+    const curMbSock = specStr(picked.motherboard, 'socket').toUpperCase()
+    const curMbRam = specStr(picked.motherboard, 'ram_type').toUpperCase()
+
+    return catalog[drawerSlot]
+      .map((p) => {
+        const price = p.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0 ? p.cheapest_offer.price_brl : null
+        let candFps: number | null = null
+        if (drawerSlot === 'gpu' && sel.cpu) {
+          const m = fpsCache[`${sel.cpu}:${res}`]?.[p.id]
+          if (m) {
+            const rv = REF_GAMES.map((g) => m[g]).filter((v) => v > 0)
+            candFps = geomean(rv.length ? rv : Object.values(m))
+          }
+        } else if (drawerSlot === 'cpu' && sel.gpu) {
+          const m = fpsCache[`${p.id}:${res}`]?.[sel.gpu]
+          if (m) {
+            const rv = REF_GAMES.map((g) => m[g]).filter((v) => v > 0)
+            candFps = geomean(rv.length ? rv : Object.values(m))
+          }
+        }
+        const deltaPct = avgFps && candFps ? ((candFps / avgFps) - 1) * 100 : null
+
+        // Compatibilidade rápida client-side no filtro do drawer
+        let compatible = true
+        if (drawerSlot === 'motherboard' && curCpuSock) {
+          const s = specStr(p, 'socket').toUpperCase()
+          if (s && s !== curCpuSock) compatible = false
+        } else if (drawerSlot === 'cpu' && curMbSock) {
+          const s = specStr(p, 'socket').toUpperCase()
+          if (s && s !== curMbSock) compatible = false
+        } else if (drawerSlot === 'ram' && curMbRam) {
+          const t = specStr(p, 'type').toUpperCase()
+          if (t && t !== curMbRam) compatible = false
+        }
+        return { p, price, candFps, deltaPct, compatible }
+      })
+      .filter(({ p, price, compatible }) => {
+        if (drawerOnlyCompat && !compatible) return false
+        if (drawerOnlyInStock && price === null) return false
+        if (drawerBrand !== 'all' && p.brand !== drawerBrand) return false
+        if (q && !p.name.toLowerCase().includes(q) && !(p.brand ?? '').toLowerCase().includes(q)) return false
+        return true
+      })
+      .sort((a, b) => {
+        if (drawerSort === 'fps_desc') return (b.candFps ?? -1) - (a.candFps ?? -1)
+        if (drawerSort === 'price_desc') return (b.price ?? -1) - (a.price ?? -1)
+        return (a.price ?? 999999) - (b.price ?? 999999)
+      })
+  }, [drawerSlot, catalog, drawerQuery, drawerBrand, drawerOnlyInStock, drawerOnlyCompat, drawerSort, picked.cpu, picked.motherboard, sel.cpu, sel.gpu, fpsCache, res, avgFps])
+
+  const compatTone = !compat
+    ? { label: 'verificando…', color: 'var(--dim)', border: 'var(--line)', bg: 'transparent' }
+    : compat.errors.length > 0
+      ? { label: `✕ ${compat.errors.length} incompatibilidade(s)`, color: 'var(--danger)', border: 'var(--danger-b)', bg: 'var(--danger-bg)' }
+      : compat.warnings.length > 0
+        ? { label: `⚠ ${compat.warnings.length} aviso(s)`, color: 'var(--warn)', border: 'var(--warn-b)', bg: 'var(--warn-bg)' }
+        : { label: '✓ Tudo compatível', color: 'var(--fresh)', border: 'var(--fresh-b)', bg: 'var(--fresh-bg)' }
+
+  return (
+    <div>
+      {/* ── Barra fixa de telemetria (Oura + PCPartPicker) ── */}
+      <div className="builder-sticky mb-6" style={{ padding: '14px 18px' }}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowCompat((v) => !v)}
+              className="mono text-xs font-semibold px-3 py-1.5 rounded-full"
+              style={{
+                cursor: 'pointer',
+                color: compatTone.color,
+                border: `1px solid ${compatTone.border}`,
+                background: compatTone.bg,
+              }}
+            >
+              {compatTone.label}
+            </button>
+
+            <div className="mono text-xs" style={{ color: 'var(--dim)' }}>
+              Consumo:{' '}
+              <strong style={{ color: 'var(--strong)' }}>
+                {wattage.est > 0 ? `${wattage.est}W` : '—'}
+              </strong>
+              {wattage.psuW > 0 && (
+                <span>
+                  {' '}/ {wattage.psuW}W
+                  {wattage.headroom !== null && (
+                    <span style={{ color: wattage.headroom < 15 ? 'var(--danger)' : wattage.headroom < 30 ? 'var(--warn)' : 'var(--fresh)' }}>
+                      {' '}({wattage.headroom}% folga)
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Seletor de resolução + FPS */}
+            <div className="flex items-center gap-2.5">
+              <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
+                {RESOLUTIONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRes(r)}
+                    className="mono text-xs px-2.5 py-1 uppercase"
+                    style={{
+                      cursor: 'pointer',
+                      background: res === r ? 'var(--accent)' : 'var(--bg-2)',
+                      color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
+                    }}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="mono">
+                <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)' }}>
+                  {avgFps ? Math.round(avgFps) : '—'}
+                </span>
+                <span className="text-xs ml-1" style={{ color: 'var(--dim)' }}>
+                  FPS · {res.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            {/* Preço total + Compartilhar */}
+            <div className="flex items-center gap-3">
+              <div className="text-right mono">
+                <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--strong)' }}>{fmtBrl(totalPrice.sum)}</div>
+                <div className="text-[11px]" style={{ color: 'var(--dim2)' }}>
+                  {costPerFps ? `R$ ${costPerFps.toFixed(2).replace('.', ',')}/FPS` : `${totalPrice.realCount}/8 com preço`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="btn text-xs font-semibold px-3.5 py-2 rounded-lg"
+                style={{
+                  background: copied ? 'var(--fresh-bg)' : 'var(--bg-2)',
+                  color: copied ? 'var(--fresh)' : 'var(--strong)',
+                  border: `1px solid ${copied ? 'var(--fresh-b)' : 'var(--line)'}`,
+                }}
+              >
+                {copied ? '✓ Link copiado' : 'Compartilhar build'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Checklist expansível de compatibilidade */}
+        {showCompat && compat && (
+          <div className="mt-3 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2" style={{ borderTop: '1px solid var(--line2)' }}>
+            {compat.checks.map((c, idx) => {
+              const col = c.status === 'ok' || c.status === 'pass' ? 'var(--fresh)' : c.status.startsWith('warn') ? 'var(--warn)' : 'var(--danger)'
+              const ic = c.status === 'ok' || c.status === 'pass' ? '✓' : c.status.startsWith('warn') ? '⚠' : '✕'
+              return (
+                <div key={idx} className="flex items-baseline gap-2 text-xs">
+                  <span style={{ color: col }}>{ic}</span>
+                  <span style={{ color: 'var(--text)' }}>{c.label}</span>
+                  {c.message && <span style={{ color: 'var(--dim2)' }}>· {c.message}</span>}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ── Tabela PCPartPicker de 8 slots ── */}
+      <div
+        style={{
+          background: 'var(--bg-1)',
+          border: '1px solid var(--line)',
+          borderRadius: 14,
+          overflow: 'hidden',
+        }}
+      >
+        {SLOTS.map((slot, idx) => {
+          const p = picked[slot.key]
+          const offer = p?.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0 ? p.cheapest_offer : null
+          const summary = p ? partSpecsSummary(slot.key, p.specs) : ''
+          const buyHref = offer ? (offer.affiliate_url || offer.url) : null
+          const directHref = offer && isAwinLink(offer) ? offer.url : null
+
+          return (
+            <div
+              key={slot.key}
+              className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center px-5 py-4"
+              style={{
+                borderTop: idx === 0 ? 'none' : '1px solid var(--line2)',
+                background: p ? 'transparent' : 'var(--bg-0)',
+              }}
+            >
+              {/* Col 1: Slot */}
+              <div className="md:col-span-2">
+                <div className="mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
+                  {slot.label}
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--dim2)' }}>{slot.hint}</div>
+              </div>
+
+              {/* Col 2: Peça + Specs */}
+              <div className="md:col-span-5 min-w-0">
+                {p ? (
+                  <>
+                    <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{p.name}</div>
+                    {summary && (
+                      <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim)' }}>{summary}</div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-sm" style={{ color: 'var(--dim2)' }}>Nenhuma peça escolhida</div>
+                )}
+              </div>
+
+              {/* Col 3: Preço + Compra */}
+              <div className="md:col-span-3 mono">
+                {offer && buyHref ? (
+                  <div className="flex flex-col items-start md:items-end">
+                    <a
+                      href={buyHref}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow sponsored"
+                      className="inline-flex items-baseline gap-2"
+                      style={{ color: 'var(--strong)', textDecoration: 'none' }}
+                    >
+                      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--accent-2)' }}>{fmtBrl(offer.price_brl)}</span>
+                      <span className="text-xs" style={{ color: 'var(--dim)' }}>{storeLabel(offer)} ↗</span>
+                    </a>
+                    {directHref && (
+                      <a
+                        href={directHref}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="text-[10.5px] mt-0.5"
+                        style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                        title="Use caso seu bloqueador de anúncios bloqueie a rede Awin"
+                      >
+                        direto na loja (adblock)
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-left md:text-right text-xs" style={{ color: 'var(--dim2)' }}>
+                    sem oferta ativa
+                  </div>
+                )}
+              </div>
+
+              {/* Col 4: Ação Trocar */}
+              <div className="md:col-span-2 flex justify-start md:justify-end">
+                <button
+                  type="button"
+                  onClick={() => openDrawer(slot.key)}
+                  className="btn text-xs font-semibold px-3.5 py-2 rounded-lg"
+                  style={{
+                    background: p ? 'var(--bg-2)' : 'var(--accent)',
+                    color: p ? 'var(--strong)' : 'var(--accent-ink)',
+                    border: `1px solid ${p ? 'var(--line)' : 'var(--accent)'}`,
+                  }}
+                >
+                  {p ? 'Trocar peça' : '+ Escolher'}
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* ── Drawer lateral de troca de peça (Frame.io V4) ── */}
+      {drawerSlot && (
+        <div
+          className="drawer-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Escolher ${SLOTS.find((s) => s.key === drawerSlot)?.label}`}
+          onClick={() => setDrawerSlot(null)}
+        >
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            {/* Header do drawer */}
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
+              <div>
+                <div className="mono text-[11px] uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                  Trocar peça
+                </div>
+                <div className="disp text-lg font-bold" style={{ color: 'var(--strong)' }}>
+                  {SLOTS.find((s) => s.key === drawerSlot)?.label}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerSlot(null)}
+                className="mono text-xs px-3 py-1.5 rounded-lg"
+                style={{ cursor: 'pointer', background: 'var(--bg-2)', color: 'var(--dim)', border: '1px solid var(--line)' }}
+              >
+                Fechar ✕
+              </button>
+            </div>
+
+            {/* Filtros do drawer */}
+            <div className="px-5 py-3 flex flex-col gap-2.5" style={{ borderBottom: '1px solid var(--line2)', background: 'var(--bg-0)' }}>
+              <input
+                type="search"
+                value={drawerQuery}
+                onChange={(e) => setDrawerQuery(e.target.value)}
+                placeholder="Buscar modelo ou marca..."
+                autoFocus
+                className="w-full text-sm px-3 py-2 rounded-lg"
+                style={{ background: 'var(--bg-2)', color: 'var(--strong)', border: '1px solid var(--line)' }}
+              />
+
+              {drawerBrands.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {['all', ...drawerBrands].map((b) => {
+                    const active = drawerBrand === b
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => setDrawerBrand(b)}
+                        className="mono text-xs px-2.5 py-1 rounded-full"
+                        style={{
+                          cursor: 'pointer',
+                          background: active ? 'var(--accent)' : 'var(--bg-2)',
+                          color: active ? 'var(--accent-ink)' : 'var(--dim)',
+                          border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
+                        }}
+                      >
+                        {b === 'all' ? 'Todas' : b}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--dim)' }}>
+                <div className="flex flex-wrap gap-3">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={drawerOnlyCompat}
+                      onChange={(e) => setDrawerOnlyCompat(e.target.checked)}
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+                    Só compatíveis
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={drawerOnlyInStock}
+                      onChange={(e) => setDrawerOnlyInStock(e.target.checked)}
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+                    Só com oferta real
+                  </label>
+                </div>
+                <select
+                  aria-label="Ordenar"
+                  value={drawerSort}
+                  onChange={(e) => setDrawerSort(e.target.value as 'price_asc' | 'price_desc' | 'fps_desc')}
+                  className="text-xs px-2 py-1 rounded"
+                  style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
+                >
+                  {(drawerSlot === 'gpu' || drawerSlot === 'cpu') && (
+                    <option value="fps_desc">Mais FPS ({res.toUpperCase()})</option>
+                  )}
+                  <option value="price_asc">Menor preço</option>
+                  <option value="price_desc">Maior preço</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Lista de candidatas */}
+            <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col gap-2">
+              {drawerItems.map(({ p, price, candFps, deltaPct }) => {
+                const isCurrent = sel[drawerSlot] === p.id
+                const summary = partSpecsSummary(drawerSlot, p.specs)
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSel((prev) => ({ ...prev, [drawerSlot]: p.id }))
+                      setDrawerSlot(null)
+                    }}
+                    className="text-left rounded-xl p-3.5 transition-all"
+                    style={{
+                      cursor: 'pointer',
+                      background: isCurrent ? 'var(--accent-soft)' : 'var(--bg-2)',
+                      border: `1px solid ${isCurrent ? 'var(--accent-dim)' : 'var(--line)'}`,
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--strong)' }}>
+                          {p.name} {isCurrent && <span className="mono text-[10px]" style={{ color: 'var(--accent)' }}>(atual)</span>}
+                        </div>
+                        {summary && (
+                          <div className="mono text-[11.5px] mt-0.5" style={{ color: 'var(--dim)' }}>{summary}</div>
+                        )}
+                      </div>
+                      <div className="text-right mono flex-none">
+                        <div style={{ fontWeight: 600, fontSize: 14, color: price ? 'var(--accent-2)' : 'var(--dim2)' }}>
+                          {price ? fmtBrl(price) : 'sem oferta'}
+                        </div>
+                        {candFps !== null && (
+                          <div className="text-[11px]" style={{ color: deltaPct && deltaPct > 0 ? 'var(--fresh)' : deltaPct && deltaPct < 0 ? 'var(--danger)' : 'var(--dim)' }}>
+                            {Math.round(candFps)} FPS · {res.toUpperCase()}
+                            {deltaPct !== null && !isCurrent && (
+                              <span> ({deltaPct > 0 ? '+' : ''}{Math.round(deltaPct)}%)</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+
+              {drawerItems.length === 0 && (
+                <div className="text-center text-sm py-8" style={{ color: 'var(--dim)' }}>
+                  Nenhuma peça encontrada com esses filtros. Experimente desmarcar &ldquo;Só compatíveis&rdquo; ou &ldquo;Só com oferta real&rdquo;.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

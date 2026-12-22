@@ -3,38 +3,51 @@
 @tailwind utilities;
 
 /* ============================================================================
-   Rei do FPS — design tokens ported verbatim from the approved handoff
-   (design_handoff_custo_fps/App.dc.html). "Instrumento de precisão":
-   grafite profundo + dourado antigo. NEVER introduce a colour outside these
-   tokens; define new ones in BOTH theme blocks.
+   Rei do FPS — Design System v2 ("Instrumento de precisão")
+   Inspirado em Oura App (Webby Best UI) + Adobe Frame.io V4 + PCPartPicker:
+   4 camadas de elevação obsidiana + acento dourado único + telemetria tabular.
+   Tokens legados (--bg-base, --bg-card, --font-plex) mantidos como aliases
+   para zero regressão em rotas antigas.
    ========================================================================== */
 :root, [data-theme="dark"] {
-  --grad: radial-gradient(120% 90% at 80% -10%, #1a1b1f 0%, #0E0E10 55%, #0a0a0c 100%);
-  --bg: #0E0E10; --panel: #17181b; --panel2: #2A2D34;
-  --line: rgba(244,244,242,.10); --line2: rgba(244,244,242,.065);
-  --text: #F4F4F2; --strong: #ffffff; --dim: #A0A0A0; --dim2: #6f7175;
-  --accent: #C9A24B; --accent-ink: #0E0E10; --accent-2: #E0BE6A;
-  --accent-dim: rgba(201,162,75,.36); --accent-soft: rgba(201,162,75,.09);
-  --track: rgba(244,244,242,.08); --grid: rgba(201,162,75,.04);
-  --fresh: #7BA86A; --fresh-b: rgba(123,168,106,.4); --fresh-bg: rgba(74,103,65,.14);
-  --warn: #E0A93B; --warn-b: rgba(224,169,59,.36); --warn-bg: rgba(224,169,59,.1);
-  --danger: #C85348; --danger-b: rgba(200,83,72,.4);
-  --shadow: 0 24px 70px rgba(0,0,0,.62); --shadow-sm: 0 10px 28px rgba(0,0,0,.5);
-  --card: #17181b;
+  --bg-0: #0A0B0E; --bg-1: #121419; --bg-2: #1A1D24; --bg-3: #232732;
+  --grad: radial-gradient(110% 80% at 75% -15%, rgba(212,175,90,.07) 0%, #0E1015 45%, #0A0B0E 100%);
+  --bg: var(--bg-0); --panel: var(--bg-1); --panel2: var(--bg-2); --card: var(--bg-1);
+  --line: rgba(255,255,255,.085); --line2: rgba(255,255,255,.055);
+  --text: #ECEEF2; --strong: #FFFFFF; --dim: #9CA3B2; --dim2: #6B7280;
+  --accent: #D4AF5A; --accent-ink: #0A0B0E; --accent-2: #E6C87D;
+  --accent-dim: rgba(212,175,90,.36); --accent-soft: rgba(212,175,90,.10);
+  --track: rgba(255,255,255,.08); --grid: rgba(212,175,90,.04);
+  --fresh: #6FCF97; --fresh-b: rgba(111,207,151,.36); --fresh-bg: rgba(111,207,151,.10);
+  --warn: #F2B84B; --warn-b: rgba(242,184,75,.36); --warn-bg: rgba(242,184,75,.10);
+  --danger: #EB5757; --danger-b: rgba(235,87,87,.38); --danger-bg: rgba(235,87,87,.10);
+  --shadow: 0 24px 64px rgba(0,0,0,.60); --shadow-sm: 0 8px 24px rgba(0,0,0,.42);
+  /* Aliases legados + tipografia */
+  --font-plex: var(--font-sans);
+  --font-plex-mono: var(--font-mono);
+  --bg-base: var(--bg-0); --bg-card: var(--bg-1); --bg-elevated: var(--bg-2); --border: var(--line);
+  --text-primary: var(--text); --text-secondary: var(--dim); --text-mono: var(--accent-2);
+  --accent-gold: var(--accent); --accent-red: var(--danger); --accent-blue: var(--fresh); --accent-orange: var(--warn);
 }
 [data-theme="light"] {
-  --grad: radial-gradient(120% 90% at 80% -10%, #ffffff 0%, #F4F4F2 55%, #eceae4 100%);
-  --bg: #F4F4F2; --panel: #ffffff; --panel2: #ecebe6;
-  --line: rgba(14,14,16,.12); --line2: rgba(14,14,16,.07);
-  --text: #1b1c1f; --strong: #0E0E10; --dim: #6b6d72; --dim2: #9a9ca0;
-  --accent: #9A7B2C; --accent-ink: #ffffff; --accent-2: #7f6522;
-  --accent-dim: rgba(154,123,44,.36); --accent-soft: rgba(154,123,44,.08);
-  --track: #e6e4dd; --grid: rgba(154,123,44,.06);
-  --fresh: #4A6741; --fresh-b: rgba(74,103,65,.36); --fresh-bg: rgba(74,103,65,.08);
-  --warn: #8a6414; --warn-b: rgba(138,100,20,.36); --warn-bg: rgba(138,100,20,.08);
-  --danger: #8B1A1A; --danger-b: rgba(139,26,26,.34);
-  --shadow: 0 18px 44px rgba(20,18,10,.16); --shadow-sm: 0 6px 18px rgba(20,18,10,.1);
-  --card: #ffffff;
+  --bg-0: #F6F5F1; --bg-1: #FFFFFF; --bg-2: #EFECE5; --bg-3: #E4E0D6;
+  --grad: radial-gradient(110% 80% at 75% -15%, #FFFFFF 0%, #F6F5F1 55%, #ECE8DE 100%);
+  --bg: var(--bg-0); --panel: var(--bg-1); --panel2: var(--bg-2); --card: var(--bg-1);
+  --line: rgba(14,15,20,.11); --line2: rgba(14,15,20,.065);
+  --text: #1A1D24; --strong: #0A0B0E; --dim: #5F6674; --dim2: #8B92A0;
+  --accent: #9A7422; --accent-ink: #FFFFFF; --accent-2: #7D5D18;
+  --accent-dim: rgba(154,116,34,.34); --accent-soft: rgba(154,116,34,.08);
+  --track: #E4E0D6; --grid: rgba(154,116,34,.05);
+  --fresh: #2E7D4F; --fresh-b: rgba(46,125,79,.34); --fresh-bg: rgba(46,125,79,.08);
+  --warn: #9E6B12; --warn-b: rgba(158,107,18,.34); --warn-bg: rgba(158,107,18,.08);
+  --danger: #B3261E; --danger-b: rgba(179,38,30,.34); --danger-bg: rgba(179,38,30,.08);
+  --shadow: 0 18px 44px rgba(14,15,20,.12); --shadow-sm: 0 6px 18px rgba(14,15,20,.08);
+  /* Aliases legados + tipografia */
+  --font-plex: var(--font-sans);
+  --font-plex-mono: var(--font-mono);
+  --bg-base: var(--bg-0); --bg-card: var(--bg-1); --bg-elevated: var(--bg-2); --border: var(--line);
+  --text-primary: var(--text); --text-secondary: var(--dim); --text-mono: var(--accent-2);
+  --accent-gold: var(--accent); --accent-red: var(--danger); --accent-blue: var(--fresh); --accent-orange: var(--warn);
 }
 
 * { box-sizing: border-box; }
@@ -54,10 +67,34 @@ a:hover { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 /* Type roles */
-.mono { font-family: var(--font-plex-mono), 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
-.disp { font-family: var(--font-plex), 'IBM Plex Sans', sans-serif; letter-spacing: -0.015em; }
+.mono { font-family: var(--font-mono), 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+.disp { font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.025em; }
 /* o logo é o único sítio que mantém a Syne (marca) */
 .brand { font-family: var(--font-syne), 'Syne', sans-serif; }
+
+/* System Builder Drawer + Sticky Telemetry Bar (Frame.io V4 / Oura) */
+.drawer-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(5, 6, 9, 0.72); backdrop-filter: blur(6px);
+  display: flex; justify-content: flex-end;
+}
+.drawer-panel {
+  width: min(560px, 100vw); height: 100%;
+  background: var(--bg-1); border-left: 1px solid var(--line);
+  box-shadow: var(--shadow); display: flex; flex-direction: column;
+  animation: drawerIn .2s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes drawerIn { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+.builder-sticky {
+  position: sticky; top: 69px; z-index: 30;
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+@media (max-width: 720px) {
+  .builder-sticky { top: 8px; }
+}
 
 /* Motion */
 @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -149,24 +186,11 @@ a:hover { color: var(--accent); }
 .gv-compact .gv-hide-sm { display: none; }
 
 /* ============================================================================
-   LEGACY SHIM — brand-corrected tokens + component classes for pages not yet
-   ported to the handoff (build, vs, pecas, wizard, resultados, meu-pc,
-   como-medimos). This instantly moves the whole site to the correct brand
-   palette while their layouts are migrated one by one. Remove once done.
+   COMPONENT HELPERS — unificados aos tokens v2 (sem duplicar cores)
    ========================================================================== */
-:root, [data-theme="dark"] {
-  --bg-base:#0E0E10; --bg-card:#17181b; --bg-elevated:#2A2D34; --border:rgba(244,244,242,.10);
-  --text-primary:#F4F4F2; --text-secondary:#A0A0A0; --text-mono:#E0BE6A;
-  --accent-gold:#C9A24B; --accent-red:#C85348; --accent-blue:#7BA86A; --accent-orange:#E0A93B;
-}
-[data-theme="light"] {
-  --bg-base:#F4F4F2; --bg-card:#ffffff; --bg-elevated:#ecebe6; --border:rgba(14,14,16,.12);
-  --text-primary:#1b1c1f; --text-secondary:#6b6d72; --text-mono:#7f6522;
-  --accent-gold:#9A7B2C; --accent-red:#8B1A1A; --accent-blue:#4A6741; --accent-orange:#8a6414;
-}
-h1, h2, h3, h4 { font-family: var(--font-plex), 'IBM Plex Sans', sans-serif; font-weight: 700; letter-spacing: -0.01em; }
-.font-mono, .num { font-family: var(--font-plex-mono), 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
-.num-mono { color: var(--text-mono); font-family: var(--font-plex-mono), 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4 { font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.font-mono, .num { font-family: var(--font-mono), 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+.num-mono { color: var(--text-mono); font-family: var(--font-mono), 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
 .btn-gold { background-color: var(--accent-gold); color: #0E0E10; font-family: var(--font-plex), 'IBM Plex Sans', sans-serif; font-weight: 700; padding: .75rem 1.5rem; border-radius: 6px; display: inline-block; transition: filter .15s ease; }
 .btn-gold:hover { filter: brightness(1.08); }
 .btn-ghost { background: transparent; color: var(--text-primary); border: 1px solid var(--border); padding: .75rem 1.5rem; border-radius: 6px; display: inline-block; transition: border-color .15s ease; }

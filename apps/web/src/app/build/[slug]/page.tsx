@@ -367,6 +367,10 @@ export default async function BuildDetailPage(props: PageProps) {
             {(() => {
               const qGpu = products.gpu ? `&gpu=${encodeURIComponent(products.gpu.name)}` : ''
               const qCpu = products.cpu ? `&cpu=${encodeURIComponent(products.cpu.name)}` : ''
+              const builderQs = new URLSearchParams()
+              for (const [k, v] of Object.entries(components)) {
+                if (v) builderQs.set(k.replace(/_id$/, ''), String(v))
+              }
               const pill: React.CSSProperties = {
                 fontSize: 12, padding: '5px 10px', borderRadius: 99,
                 border: '1px solid var(--line)', color: 'var(--text)', background: 'var(--card)',
@@ -374,11 +378,13 @@ export default async function BuildDetailPage(props: PageProps) {
               }
               return (
                 <>
+                  <Link href={`/montar?${builderQs.toString()}`} style={{ ...pill, borderColor: 'var(--accent-dim)', color: 'var(--accent-2)', fontWeight: 600 }}>
+                    Personalizar no montador →
+                  </Link>
                   <Link href={`/upgrade?tab=gpu${qGpu}${qCpu}`} style={pill}>Trocar GPU (AMD/NVIDIA)</Link>
                   <Link href={`/upgrade?tab=cpu${qGpu}${qCpu}`} style={pill}>Trocar CPU (AMD/Intel)</Link>
                   <Link href="/upgrade?tab=storage" style={pill}>Trocar SSD</Link>
                   <Link href="/upgrade?tab=ram" style={pill}>Trocar RAM</Link>
-                  <Link href="/wizard" style={{ ...pill, borderColor: 'var(--accent-dim)', color: 'var(--accent-2)' }}>Personalizar build →</Link>
                 </>
               )
             })()}
