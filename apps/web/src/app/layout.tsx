@@ -80,8 +80,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a className="navlink" href="/montar" style={{ color: 'inherit' }}>Montar PC</a>
               <a className="navlink" href="/upgrade" style={{ color: 'inherit' }}>Upgrade</a>
               <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças</a>
-              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Qual monitor?</a>
-              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Calc. de fonte</a>
+              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Monitor ideal</a>
+              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Calculadora de fonte</a>
             </nav>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <ThemeToggle />
