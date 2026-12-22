@@ -160,20 +160,47 @@ export default async function MelhorPcAte(props: PageProps) {
             {slotData.map(({ slot, label, product, offer }) => {
               if (!product) return null
               const demo = !offer || offer.merchant.name.toLowerCase().includes('amostra')
-              return (
-                <div key={slot} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', padding: '12px 16px' }}>
+              const inner = (
+                <>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 11.5, color: 'var(--dim2)', letterSpacing: '.05em' }}>{label.toUpperCase()}</div>
                     <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{product.name}</div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
+                  <div style={{ textAlign: 'right', flex: 'none' }}>
                     <div className="mono" style={{ fontWeight: 600 }}>{offer ? fmtR(offer.price_brl) : '—'}</div>
                     {demo
                       ? <span style={{ fontSize: 11, color: 'var(--dim2)' }}>amostra</span>
-                      : <a href={`/go/${offer!.id}?utm_source=melhor&utm_medium=pecas&utm_campaign=${budgetSlug(budget)}`}
-                          data-umami-event="melhor-comprar" style={{ fontSize: 12, color: 'var(--accent-2)' }}>comprar → {offer!.merchant.name}</a>}
+                      : <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-2)' }}>comprar na {offer!.merchant.name} →</span>}
                   </div>
-                </div>
+                </>
+              )
+              if (demo) {
+                return (
+                  <div key={slot} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', padding: '12px 16px' }}>
+                    {inner}
+                  </div>
+                )
+              }
+              return (
+                <a
+                  key={slot}
+                  href={`/go/${offer!.id}?utm_source=melhor&utm_medium=pecas&utm_campaign=${budgetSlug(budget)}`}
+                  data-umami-event="melhor-comprar"
+                  className="hovcard"
+                  style={{
+                    ...card,
+                    border: '1px solid var(--accent-dim)',
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    padding: '12px 16px',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {inner}
+                </a>
               )
             })}
           </div>

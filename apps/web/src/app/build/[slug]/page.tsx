@@ -366,23 +366,52 @@ export default async function BuildDetailPage(props: PageProps) {
           {slotData.map(({ slot, label, product, offer }) => {
             if (!product) return null
             const demo = !offer || offer.merchant.name.toLowerCase().includes('amostra')
-            return (
-              <div key={slot} className="hovcard" style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '14px 18px' }}>
+            const inner = (
+              <>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 10, letterSpacing: '.05em', color: 'var(--dim2)', marginBottom: 3 }}>{label.toUpperCase()}</div>
                   <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--strong)' }}>{product.name}</div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
+                <div style={{ textAlign: 'right', flex: 'none' }}>
                   <div className="mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)' }}>{offer ? fmtR(offer.price_brl) : '—'}</div>
                   {demo ? (
                     <span style={{ fontSize: 10, color: 'var(--dim2)', border: '1px solid var(--line)', padding: '1px 7px', borderRadius: 99 }}>amostra</span>
                   ) : (
-                    <a data-umami-event="lista-comprar" href={`/go/${offer!.id}?utm_source=build&utm_medium=detalhe&utm_campaign=${build.slug}`} style={{ fontSize: 11, color: 'var(--accent-2)' }}>
-                      comprar → {offer!.merchant.name}
-                    </a>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--accent-2)' }}>
+                      comprar na {offer!.merchant.name} →
+                    </span>
                   )}
                 </div>
-              </div>
+              </>
+            )
+            if (demo) {
+              return (
+                <div key={slot} className="hovcard" style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '14px 18px' }}>
+                  {inner}
+                </div>
+              )
+            }
+            return (
+              <a
+                key={slot}
+                data-umami-event="lista-comprar"
+                href={`/go/${offer!.id}?utm_source=build&utm_medium=detalhe&utm_campaign=${build.slug}`}
+                className="hovcard"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  background: 'var(--card)',
+                  border: '1px solid var(--accent-dim)',
+                  borderRadius: 10,
+                  padding: '14px 18px',
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                }}
+              >
+                {inner}
+              </a>
             )
           })}
         </div>
