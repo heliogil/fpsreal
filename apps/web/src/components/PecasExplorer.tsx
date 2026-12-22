@@ -128,6 +128,7 @@ export default function PecasExplorer({
   initialFps: FpsMap
 }) {
   const [activeCat, setActiveCat] = useState<CatKey>('gpu')
+  const [gpuView, setGpuView] = useState<'fps' | 'specs'>('fps')
   const [res, setRes] = useState<Res>('1080p')
   const [cpuId, setCpuId] = useState<number | null>(initialCpuId)
   const [fpsByGpu, setFpsByGpu] = useState<FpsMap>(initialFps)
@@ -260,6 +261,29 @@ export default function PecasExplorer({
 
           {activeCat === 'gpu' && (
             <>
+              <div className="flex rounded-lg overflow-hidden" role="group" aria-label="Modo de visualização de GPUs" style={{ border: '1px solid var(--line)' }}>
+                {(
+                  [
+                    ['fps', 'FPS por jogo'],
+                    ['specs', 'Métricas técnicas'],
+                  ] as const
+                ).map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setGpuView(mode)}
+                    className="px-3 py-2 text-xs font-semibold whitespace-nowrap"
+                    style={{
+                      background: gpuView === mode ? 'var(--accent)' : 'var(--bg-2)',
+                      color: gpuView === mode ? 'var(--accent-ink)' : 'var(--dim)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
               <select
                 aria-label="Filtrar por VRAM mínima"
                 value={minVram}
@@ -273,43 +297,47 @@ export default function PecasExplorer({
                 <option value={16}>16 GB+ VRAM</option>
               </select>
 
-              <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-                {RESOLUTIONS.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setRes(r)
-                      reloadFps(cpuId, r)
-                    }}
-                    className="mono px-2.5 py-2 text-xs uppercase"
-                    style={{
-                      background: res === r ? 'var(--accent)' : 'var(--bg-2)',
-                      color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
+              {gpuView === 'fps' && (
+                <>
+                  <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
+                    {RESOLUTIONS.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          setRes(r)
+                          reloadFps(cpuId, r)
+                        }}
+                        className="mono px-2.5 py-2 text-xs uppercase"
+                        style={{
+                          background: res === r ? 'var(--accent)' : 'var(--bg-2)',
+                          color: res === r ? 'var(--accent-ink)' : 'var(--dim)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
 
-              {cpus.length > 0 && (
-                <select
-                  aria-label="CPU de referência para FPS"
-                  value={cpuId ?? ''}
-                  onChange={(e) => {
-                    const nextId = Number(e.target.value) || null
-                    setCpuId(nextId)
-                    reloadFps(nextId, res)
-                  }}
-                  className="text-xs px-2.5 py-2 rounded-lg"
-                  style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
-                >
-                  {cpus.map((c) => (
-                    <option key={c.id} value={c.id}>CPU ref.: {c.name}</option>
-                  ))}
-                </select>
+                  {cpus.length > 0 && (
+                    <select
+                      aria-label="CPU de referência para FPS"
+                      value={cpuId ?? ''}
+                      onChange={(e) => {
+                        const nextId = Number(e.target.value) || null
+                        setCpuId(nextId)
+                        reloadFps(nextId, res)
+                      }}
+                      className="text-xs px-2.5 py-2 rounded-lg"
+                      style={{ background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
+                    >
+                      {cpus.map((c) => (
+                        <option key={c.id} value={c.id}>CPU ref.: {c.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </>
               )}
             </>
           )}
@@ -326,8 +354,8 @@ export default function PecasExplorer({
         </div>
       </div>
 
-      {/* ── ABA GPU: mantém FPS estimado + métricas fundamentais + preço/CTA ── */}
-      {activeCat === 'gpu' && (
+      {/* ── ABA GPU: alterna entre FPS por jogo e Métricas técnicas ── */}
+      {activeCat === 'gpu' && gpuView === 'fps' && (
         <section>
           <div className="proof-strip mono mb-4">
             <span>✓ FPS estimado em {res.toUpperCase()} com {selectedCpu?.name ?? 'CPU ref.'} (anchor+scale · Tom&apos;s Hardware)</span>
@@ -377,6 +405,62 @@ export default function PecasExplorer({
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* ── ABA GPU (Métricas técnicas: VRAM, TDP, comprimento, barramento, conector, slots) ── */}
+      {activeCat === 'gpu' && gpuView === 'specs' && (
+        <section className="flex flex-col gap-2.5">
+          {filtered.map((g) => {
+            const vram = specNum(g, 'vram_gb')
+            const tdp = specNum(g, 'tdp_w')
+            const len = specNum(g, 'length_mm')
+            const thick = specNum(g, 'thickness_mm')
+            const slots = specVal(g, 'slots')
+            const bus = specVal(g, 'bus')
+            const conn = specVal(g, 'power_connector')
+            const gpuMetrics = [
+              { label: 'VRAM', value: vram ? `${vram} GB` : '—' },
+              { label: 'Consumo (TDP)', value: tdp ? `${tdp} W` : '—' },
+              { label: 'Comprimento', value: len ? `${Math.round(len)} mm` : '—' },
+              { label: 'Espessura', value: thick ? `${Math.round(thick)} mm${slots !== '—' ? ` (${slots}s)` : ''}` : slots !== '—' ? `${slots} slots` : '—' },
+              { label: 'Barramento', value: bus },
+              { label: 'Conector', value: conn },
+            ]
+            return (
+              <div
+                key={g.id}
+                className="card grid grid-cols-1 md:grid-cols-12 gap-3 items-center"
+                style={{ padding: '14px 18px' }}
+              >
+                <div className="md:col-span-3 min-w-0">
+                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{g.name}</div>
+                  <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim2)' }}>
+                    {g.brand ?? '—'} ·{' '}
+                    <a href={`/upgrade?tab=gpu&gpu=${encodeURIComponent(g.name)}`} style={{ color: 'var(--accent-2)' }}>
+                      simular upgrade →
+                    </a>
+                  </div>
+                </div>
+                <div className="md:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {gpuMetrics.map((m) => (
+                    <div key={m.label} className="rounded-lg px-2.5 py-1.5" style={{ background: 'var(--bg-2)' }}>
+                      <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--dim2)' }}>{m.label}</div>
+                      <div className="mono text-xs font-semibold mt-0.5" style={{ color: 'var(--strong)' }}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="md:col-span-3 flex justify-start md:justify-end">
+                  <OfferCell part={g} />
+                </div>
+              </div>
+            )
+          })}
+          {filtered.length === 0 && (
+            <div className="card text-center text-sm" style={{ color: 'var(--dim)' }}>
+              Nenhuma GPU encontrada com esses filtros.
+            </div>
+          )}
         </section>
       )}
 
