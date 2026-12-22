@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import {
   getLiveFpsByBuild, getLiveProduct, getLiveBestOffer, getLiveInterior, getLiveCases,
 } from '@/lib/live-server'
@@ -57,7 +57,10 @@ export async function generateMetadata(props: PageProps) {
 export default async function MelhorPcAte(props: PageProps) {
   const { faixa } = await props.params
   const d = await load(faixa)
-  if (!d) notFound()
+  if (!d) {
+    if (parseBudgetSlug(faixa) !== null) permanentRedirect('/melhor-pc-gamer')
+    notFound()
+  }
   const { budget, pick, prev, next } = d
   const c = pick.components
   const quando = mesAno(pick.computed_at)

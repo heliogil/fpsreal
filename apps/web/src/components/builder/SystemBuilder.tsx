@@ -76,6 +76,18 @@ function storeLabel(o: BuilderOffer | null | undefined): string {
   return 'loja'
 }
 
+function isDemoOffer(o: BuilderOffer | null | undefined): boolean {
+  if (!o) return false
+  const u = (o.url || '').toLowerCase()
+  return !u || u.includes('amostra') || u.includes('example.com')
+}
+
+function formatStoreList(stores: string[]): string {
+  if (stores.length === 0) return ''
+  if (stores.length === 1) return stores[0]
+  return `${stores.slice(0, -1).join(', ')} e ${stores[stores.length - 1]}`
+}
+
 function isAwinLink(o: BuilderOffer | null | undefined): boolean {
   return Boolean(o?.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
 }
@@ -258,6 +270,20 @@ export default function SystemBuilder({
       case: toLive(picked.case),
     }
   }, [picked])
+
+  const activeStores = useMemo(() => {
+    const seen = new Set<string>()
+    for (const list of Object.values(catalog)) {
+      for (const p of list) {
+        const o = p.cheapest_offer
+        if (o && o.is_available && o.price_brl > 0 && !isDemoOffer(o)) {
+          const label = storeLabel(o)
+          if (label && label !== 'loja') seen.add(label)
+        }
+      }
+    }
+    return Array.from(seen)
+  }, [catalog])
 
   // Metrics
   const totalPrice = useMemo(() => {
@@ -463,10 +489,14 @@ export default function SystemBuilder({
           </div>
         </div>
 
-        {/* Faixa de prova & confiança exposta */}
+        {/* Faixa de prova & confiança exposta (lojas geradas dinamicamente das ofertas ativas) */}
         <div className="proof-strip mono mt-3">
           <span>✓ FPS estimado via Tom&apos;s Hardware (anchor+scale) · margem ±15–20%</span>
-          <span>· Preços ao vivo de KaBuM!, Terabyte e Mercado Livre</span>
+          <span>
+            {activeStores.length > 0
+              ? `· Preços ao vivo de ${formatStoreList(activeStores)}`
+              : '· Preços de amostra (sem ofertas ativas no momento)'}
+          </span>
         </div>
 
         {/* Checklist expansível de compatibilidade */}
@@ -500,7 +530,9 @@ export default function SystemBuilder({
       >
         {SLOTS.map((slot, idx) => {
           const p = picked[slot.key]
-          const offer = p?.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0 ? p.cheapest_offer : null
+          const offer = p?.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0 && !isDemoOffer(p.cheapest_offer)
+            ? p.cheapest_offer
+            : null
           const summary = p ? partSpecsSummary(slot.key, p.specs) : ''
           const buyHref = offer ? (offer.affiliate_url || offer.url) : null
           const directHref = offer && isAwinLink(offer) ? offer.url : null

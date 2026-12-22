@@ -35,13 +35,20 @@ async function jget<T>(path: string, fallback: T): Promise<T> {
   return v ?? fallback
 }
 
-function pickDefault(items: BuilderProduct[], preferWithOffer = true): number | null {
-  if (!items.length) return null
-  if (preferWithOffer) {
-    const withOffer = items.find((p) => p.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0)
-    if (withOffer) return withOffer.id
+function pickBySkuOrOffer(
+  items: BuilderProduct[],
+  preferredSkus: string[],
+  predicate?: (p: BuilderProduct) => boolean,
+): number | null {
+  const pool = predicate ? items.filter(predicate) : items
+  const list = pool.length ? pool : items
+  if (!list.length) return null
+  for (const sku of preferredSkus) {
+    const hit = list.find((p) => p.sku === sku)
+    if (hit) return hit.id
   }
-  return items[0].id
+  const withOffer = list.find((p) => p.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0)
+  return (withOffer ?? list[0]).id
 }
 
 export default async function MontarPage(props: {
@@ -68,31 +75,42 @@ export default async function MontarPage(props: {
     return Number.isFinite(raw) && validIds.has(raw) ? raw : null
   }
 
-  // Padrão inicial compatível usando peças com oferta real sempre que possível
-  const defCpu = fromQuery('cpu') ?? pickDefault(catalog.cpu)
+  // Preset padrão coerente e 100% validado:
+  // Ryzen 5 7600 + RTX 5060 + B650M + RAM dual-channel (2x) + NVMe 1TB + PSU 750W+ (folga >60%) + Air 903 MAX + AIO 240.
+  const defCpu = fromQuery('cpu') ?? pickBySkuOrOffer(catalog.cpu, ['cpu-r5-7600', 'cpu-r7-9700x', 'cpu-r5-5600'])
   const cpuObj = catalog.cpu.find((c) => c.id === defCpu)
   const cpuSock = String(cpuObj?.specs?.socket || '').toUpperCase()
 
-  const compatMobos = cpuSock
-    ? catalog.motherboard.filter((m) => String(m.specs?.socket || '').toUpperCase() === cpuSock)
-    : catalog.motherboard
-  const defMobo = fromQuery('motherboard') ?? pickDefault(compatMobos.length ? compatMobos : catalog.motherboard)
+  const defMobo =
+    fromQuery('motherboard') ??
+    pickBySkuOrOffer(
+      catalog.motherboard,
+      ['mb-b650m-ayw', 'mb-b650m-d3hp', 'mb-b650-tuf', 'mb-b550m-aorus'],
+      (m) => (!cpuSock || String(m.specs?.socket || '').toUpperCase() === cpuSock) && !m.sku.includes('a620'),
+    )
   const moboObj = catalog.motherboard.find((m) => m.id === defMobo)
   const moboRam = String(moboObj?.specs?.ram_type || '').toUpperCase()
 
-  const compatRams = moboRam
-    ? catalog.ram.filter((r) => String(r.specs?.type || '').toUpperCase() === moboRam)
-    : catalog.ram
+  // Prioriza kit dual-channel (2x) compatível com a placa-mãe
+  const defRam =
+    fromQuery('ram') ??
+    pickBySkuOrOffer(
+      catalog.ram,
+      ['ram-ddr5-6000-16', 'ram-ddr5-6000-32', 'ram-ddr4-3600-16'],
+      (r) =>
+        (!moboRam || String(r.specs?.type || '').toUpperCase() === moboRam) &&
+        /^2\s*x/i.test(String(r.specs?.layout || '')),
+    )
 
   const initialSelection: Record<SlotKey, number | null> = {
     cpu: defCpu,
-    gpu: fromQuery('gpu') ?? pickDefault(catalog.gpu),
+    gpu: fromQuery('gpu') ?? pickBySkuOrOffer(catalog.gpu, ['gpu-rtx-5060', 'gpu-rtx-5060-ti', 'gpu-rtx-5070', 'gpu-rx-7600']),
     motherboard: defMobo,
-    ram: fromQuery('ram') ?? pickDefault(compatRams.length ? compatRams : catalog.ram),
-    storage: fromQuery('storage') ?? pickDefault(catalog.storage),
-    psu: fromQuery('psu') ?? pickDefault(catalog.psu),
-    case: fromQuery('case') ?? pickDefault(catalog.case),
-    cooler: fromQuery('cooler') ?? pickDefault(catalog.cooler),
+    ram: defRam,
+    storage: fromQuery('storage') ?? pickBySkuOrOffer(catalog.storage, ['ssd-nv3-1tb', 'ssd-legend860-1tb', 'ssd-nv2-1tb']),
+    psu: fromQuery('psu') ?? pickBySkuOrOffer(catalog.psu, ['psu-mwe-750-v3', 'psu-rm750e', 'psu-pq850g', 'psu-rm850e']),
+    case: fromQuery('case') ?? pickBySkuOrOffer(catalog.case, ['case-air-903', 'case-4000d', 'case-h5-flow']),
+    cooler: fromQuery('cooler') ?? pickBySkuOrOffer(catalog.cooler, ['cooler-mystique-240', 'cooler-lf3-360']),
   }
 
   const initialComponents: Record<string, number> = {}

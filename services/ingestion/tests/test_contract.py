@@ -280,3 +280,84 @@ def test_melhor_list_is_a_list(client: httpx.Client):
 
 def test_melhor_unknown_budget_404(client: httpx.Client):
     assert client.get("/melhor/123").status_code == 404
+
+
+# --- /montar default preset (trava permanente de consistência) ----------------
+def test_montar_default_preset_passes_all_validations(client: httpx.Client):
+    """A build padrão do /montar deve nascer 100% válida: 0 erros, 0 avisos,
+    RAM em dual-channel, fonte com folga ≥ 20% e fluxo de ar ≥ 70."""
+    products = client.get("/products/", params={"limit": 200}).json()
+    assert products, "catálogo vazio"
+
+    def by_cat(cat: str):
+        return [p for p in products if p.get("category") == cat]
+
+    def pick(cat: str, preferred_skus: list[str], predicate=None):
+        items = by_cat(cat)
+        pool = [p for p in items if predicate(p)] if predicate else items
+        candidates = pool or items
+        for sku in preferred_skus:
+            hit = next((p for p in candidates if p["sku"] == sku), None)
+            if hit:
+                return hit
+        with_offer = next(
+            (p for p in candidates if (p.get("cheapest_offer") or {}).get("is_available")
+             and (p.get("cheapest_offer") or {}).get("price_brl", 0) > 0),
+            None,
+        )
+        return with_offer or candidates[0]
+
+    cpu = pick("cpu", ["cpu-r5-7600", "cpu-r7-9700x", "cpu-r5-5600"])
+    cpu_sock = str((cpu.get("specs") or {}).get("socket") or "").upper()
+    mobo = pick(
+        "motherboard",
+        ["mb-b650m-ayw", "mb-b650m-d3hp", "mb-b650-tuf", "mb-b550m-aorus"],
+        lambda m: (not cpu_sock or str((m.get("specs") or {}).get("socket") or "").upper() == cpu_sock)
+        and "a620" not in m["sku"],
+    )
+    mobo_ram = str((mobo.get("specs") or {}).get("ram_type") or "").upper()
+    ram = pick(
+        "ram",
+        ["ram-ddr5-6000-16", "ram-ddr5-6000-32", "ram-ddr4-3600-16"],
+        lambda r: (not mobo_ram or str((r.get("specs") or {}).get("type") or "").upper() == mobo_ram)
+        and str((r.get("specs") or {}).get("layout") or "").lower().startswith("2x"),
+    )
+    gpu = pick("gpu", ["gpu-rtx-5060", "gpu-rtx-5060-ti", "gpu-rtx-5070", "gpu-rx-7600"])
+    storage = pick("storage", ["ssd-nv3-1tb", "ssd-legend860-1tb", "ssd-nv2-1tb"])
+    psu = pick("psu", ["psu-mwe-750-v3", "psu-rm750e", "psu-pq850g", "psu-rm850e"])
+    case = pick("case", ["case-air-903", "case-4000d", "case-h5-flow"])
+    cooler = pick("cooler", ["cooler-mystique-240", "cooler-lf3-360"])
+
+    # 1. RAM em dual channel
+    ram_layout = str((ram.get("specs") or {}).get("layout") or "").lower()
+    assert ram_layout.startswith("2x"), f"RAM padrão deve ser dual-channel, veio {ram['sku']} ({ram_layout})"
+
+    # 2. Fonte >= consumo estimado com folga >= 20%
+    cpu_w = float((cpu.get("specs") or {}).get("tdp_w") or 0)
+    gpu_w = float((gpu.get("specs") or {}).get("tdp_w") or 0)
+    psu_w = float((psu.get("specs") or {}).get("wattage_w") or (psu.get("specs") or {}).get("watts") or 0)
+    est_w = cpu_w + gpu_w + 65.0
+    assert psu_w > 0 and est_w <= psu_w * 0.80, f"Fonte sem folga: est={est_w}W vs psu={psu_w}W"
+
+    # 3. Compatibilidade 100% verde (0 erros, 0 avisos)
+    components = {
+        "cpu_id": cpu["id"],
+        "gpu_id": gpu["id"],
+        "motherboard_id": mobo["id"],
+        "ram_id": ram["id"],
+        "storage_id": storage["id"],
+        "psu_id": psu["id"],
+        "case_id": case["id"],
+        "cooler_id": cooler["id"],
+    }
+    comp = client.post("/compatibility/check", json={"components": components})
+    assert comp.status_code == 200
+    cb = comp.json()
+    assert cb["errors"] == [], f"erros de compatibilidade na build padrão: {cb['errors']}"
+    assert cb["warnings"] == [], f"avisos de compatibilidade na build padrão: {cb['warnings']}"
+
+    # 4. Fluxo de ar saudável (>= 70)
+    intr = client.post("/interior/estimate", json={"components": components})
+    assert intr.status_code == 200
+    score = (intr.json().get("airflow") or {}).get("score", 0)
+    assert score >= 70, f"fluxo de ar baixo na build padrão: {score}"

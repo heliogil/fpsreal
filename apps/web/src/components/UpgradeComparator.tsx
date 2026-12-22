@@ -124,9 +124,15 @@ function matchProductByName(items: UpgradeProduct[], name: string): UpgradeProdu
   return hits[0] ?? null
 }
 
+function isDemoOffer(o: CheapestOffer | null | undefined): boolean {
+  if (!o) return false
+  const u = (o.url || '').toLowerCase()
+  return !u || u.includes('amostra') || u.includes('example.com')
+}
+
 function offerHref(p: UpgradeProduct): string | null {
   const o = p.cheapest_offer
-  if (!o || !o.is_available) return null
+  if (!o || !o.is_available || isDemoOffer(o)) return null
   return o.affiliate_url || o.url || null
 }
 
