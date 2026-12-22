@@ -151,7 +151,7 @@ def run(csv_path: Path, apply: bool) -> int:
         vrow = cur.fetchone()
         if vrow is None:
             cur.execute(
-                "INSERT INTO variants (product_id, name, attributes) VALUES (%s, %s, '{}'::jsonb) RETURNING id",
+                "INSERT INTO variants (product_id, variant_name, is_active) VALUES (%s, %s, true) RETURNING id",
                 (product_id, produto),
             )
             variant_id = int(cur.fetchone()[0])
@@ -179,8 +179,7 @@ def run(csv_path: Path, apply: bool) -> int:
                           url = %s,
                           affiliate_url = %s,
                           is_available = true,
-                          last_seen_at = NOW(),
-                          updated_at = NOW()
+                          last_seen_at = NOW()
                     WHERE id = %s""",
                 (price, link, link, offer_id),
             )
