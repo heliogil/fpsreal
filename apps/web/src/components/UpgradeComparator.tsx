@@ -140,6 +140,7 @@ export default function UpgradeComparator({
   initialRes,
   initialTab,
   initialGpuQuery,
+  initialCpuQuery,
   initialFpsByCpu,
 }: {
   gpus: UpgradeProduct[]
@@ -151,6 +152,7 @@ export default function UpgradeComparator({
   initialRes: Res
   initialTab: TabKey
   initialGpuQuery?: string
+  initialCpuQuery?: string
   initialFpsByCpu: Record<number, FpsByGpu>
 }) {
   const [tab, setTab] = useState<TabKey>(initialTab)
@@ -160,6 +162,7 @@ export default function UpgradeComparator({
   const [baseDriveKey, setBaseDriveKey] = useState<string>('ref-hdd')
   const [baseRamKey, setBaseRamKey] = useState<string>('ref-ram-8-s')
   const [onlyUpgrades, setOnlyUpgrades] = useState(true)
+  const [brandFilter, setBrandFilter] = useState<string>('all')
   const [maxBudget, setMaxBudget] = useState<number>(0)
   const [fpsCache, setFpsCache] = useState<Record<string, FpsByGpu>>(() => {
     const out: Record<string, FpsByGpu> = {}
@@ -174,15 +177,24 @@ export default function UpgradeComparator({
 
   const apiBase = process.env.NEXT_PUBLIC_API_BASE || '/api'
 
-  // Restaura PC salvo ou ?gpu=... vindo de /pecas
+  // Restaura PC salvo ou ?gpu=.../?cpu=... vindo de /pecas ou /build/[slug]
   useEffect(() => {
+    let matchedQuery = false
     if (initialGpuQuery) {
       const m = matchProductByName(gpus, initialGpuQuery)
       if (m) {
         setBaseGpuId(m.id)
-        return
+        matchedQuery = true
       }
     }
+    if (initialCpuQuery) {
+      const mc = matchProductByName(cpus, initialCpuQuery)
+      if (mc) {
+        setBaseCpuId(mc.id)
+        matchedQuery = true
+      }
+    }
+    if (matchedQuery) return
     const saved = loadMeuPc()
     if (saved?.gpu) {
       const mg = matchProductByName(gpus, saved.gpu)
@@ -192,7 +204,7 @@ export default function UpgradeComparator({
       const mc = matchProductByName(cpus, saved.cpu)
       if (mc) setBaseCpuId(mc.id)
     }
-  }, [initialGpuQuery, gpus, cpus])
+  }, [initialGpuQuery, initialCpuQuery, gpus, cpus])
 
   async function ensureCpuFps(cpuIds: number[], targetRes: Res) {
     const missing = cpuIds.filter((cid) => !fpsCache[`${cid}:${targetRes}`])
@@ -251,6 +263,20 @@ export default function UpgradeComparator({
   const baseCpu = cpus.find((c) => c.id === baseCpuId) ?? null
   const baseGpu = gpus.find((g) => g.id === baseGpuId) ?? null
 
+  const gpuBrands = useMemo(() => {
+    const s = new Set<string>()
+    for (const g of gpus) if (g.brand) s.add(g.brand)
+    return Array.from(s).sort()
+  }, [gpus])
+
+  const cpuBrands = useMemo(() => {
+    const s = new Set<string>()
+    for (const c of cpus) if (c.brand) s.add(c.brand)
+    return Array.from(s).sort()
+  }, [cpus])
+
+  const activeBrands = tab === 'gpu' ? gpuBrands : tab === 'cpu' ? cpuBrands : []
+
   // Comparativo GPU (segura CPU base, varia GPU)
   const gpuRows = useMemo(() => {
     if (!baseCpuId || !baseGpuId) return { baseAvg: null as number | null, baseGames: {} as Record<string, number>, rows: [] }
@@ -280,6 +306,7 @@ export default function UpgradeComparator({
         return { product: g, avg, deltaFps, deltaPct, price, costPerGain, perGame }
       })
       .filter((r) => {
+        if (brandFilter !== 'all' && r.product.brand !== brandFilter) return false
         if (onlyUpgrades && (r.deltaPct === null || r.deltaPct <= 0)) return false
         if (maxBudget > 0 && (r.price === null || r.price > maxBudget)) return false
         return true
@@ -287,7 +314,7 @@ export default function UpgradeComparator({
       .sort((a, b) => (b.deltaPct ?? -999) - (a.deltaPct ?? -999))
 
     return { baseAvg, baseGames, rows }
-  }, [baseCpuId, baseGpuId, fpsCache, res, gpus, onlyUpgrades, maxBudget])
+  }, [baseCpuId, baseGpuId, fpsCache, res, gpus, onlyUpgrades, brandFilter, maxBudget])
 
   // Comparativo CPU (segura GPU base, varia CPU)
   const cpuRows = useMemo(() => {
@@ -321,6 +348,7 @@ export default function UpgradeComparator({
         return { product: c, avg, deltaFps, deltaPct, price, costPerGain, socket, socketChanges, perGame }
       })
       .filter((r) => {
+        if (brandFilter !== 'all' && r.product.brand !== brandFilter) return false
         if (onlyUpgrades && (r.deltaPct === null || r.deltaPct <= 0)) return false
         if (maxBudget > 0 && (r.price === null || r.price > maxBudget)) return false
         return true
@@ -328,7 +356,7 @@ export default function UpgradeComparator({
       .sort((a, b) => (b.deltaPct ?? -999) - (a.deltaPct ?? -999))
 
     return { baseAvg, rows }
-  }, [baseCpuId, baseGpuId, baseCpu, fpsCache, res, cpus, onlyUpgrades, maxBudget])
+  }, [baseCpuId, baseGpuId, baseCpu, fpsCache, res, cpus, onlyUpgrades, brandFilter, maxBudget])
 
   // Comparativo Drive / SSD
   const driveBase = useMemo(() => {
@@ -432,6 +460,7 @@ export default function UpgradeComparator({
               aria-selected={active}
               onClick={() => {
                 setTab(t.key)
+                setBrandFilter('all')
                 setExpandedId(null)
               }}
               className="text-left rounded-xl p-3.5 transition-all"
@@ -621,15 +650,40 @@ export default function UpgradeComparator({
 
         {(tab === 'gpu' || tab === 'cpu' || tab === 'ram') && (
           <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3" style={{ borderTop: '1px solid var(--line2)' }}>
-            <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--dim)' }}>
-              <input
-                type="checkbox"
-                checked={onlyUpgrades}
-                onChange={(e) => setOnlyUpgrades(e.target.checked)}
-                style={{ accentColor: 'var(--accent)' }}
-              />
-              Mostrar apenas opções acima da peça atual
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--dim)' }}>
+                <input
+                  type="checkbox"
+                  checked={onlyUpgrades}
+                  onChange={(e) => setOnlyUpgrades(e.target.checked)}
+                  style={{ accentColor: 'var(--accent)' }}
+                />
+                Mostrar apenas opções acima da peça atual
+              </label>
+              {activeBrands.length > 1 && (
+                <div className="flex items-center gap-1" role="group" aria-label="Filtrar por marca">
+                  {['all', ...activeBrands].map((b) => {
+                    const active = brandFilter === b
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        onClick={() => setBrandFilter(b)}
+                        className="mono text-xs px-2.5 py-1 rounded-full"
+                        style={{
+                          cursor: 'pointer',
+                          background: active ? 'var(--accent)' : 'var(--panel2)',
+                          color: active ? 'var(--accent-ink)' : 'var(--dim)',
+                          border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
+                        }}
+                      >
+                        {b === 'all' ? 'Todas' : b}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
             {(tab === 'gpu' || tab === 'cpu') && (
               <div className="mono text-xs" style={{ color: 'var(--dim)' }}>
                 Base estimada ({res.toUpperCase()}):{' '}

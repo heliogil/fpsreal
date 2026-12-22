@@ -361,7 +361,29 @@ export default async function BuildDetailPage(props: PageProps) {
 
       {/* ── componentes ── */}
       <section style={{ marginTop: 'clamp(28px,4vw,44px)' }}>
-        <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(20px,2.6vw,26px)', margin: '0 0 16px', color: 'var(--strong)' }}>Peças desta build</h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(20px,2.6vw,26px)', margin: 0, color: 'var(--strong)' }}>Peças desta build</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            {(() => {
+              const qGpu = products.gpu ? `&gpu=${encodeURIComponent(products.gpu.name)}` : ''
+              const qCpu = products.cpu ? `&cpu=${encodeURIComponent(products.cpu.name)}` : ''
+              const pill: React.CSSProperties = {
+                fontSize: 12, padding: '5px 10px', borderRadius: 99,
+                border: '1px solid var(--line)', color: 'var(--text)', background: 'var(--card)',
+                textDecoration: 'none',
+              }
+              return (
+                <>
+                  <Link href={`/upgrade?tab=gpu${qGpu}${qCpu}`} style={pill}>Trocar GPU (AMD/NVIDIA)</Link>
+                  <Link href={`/upgrade?tab=cpu${qGpu}${qCpu}`} style={pill}>Trocar CPU (AMD/Intel)</Link>
+                  <Link href="/upgrade?tab=storage" style={pill}>Trocar SSD</Link>
+                  <Link href="/upgrade?tab=ram" style={pill}>Trocar RAM</Link>
+                  <Link href="/wizard" style={{ ...pill, borderColor: 'var(--accent-dim)', color: 'var(--accent-2)' }}>Personalizar build →</Link>
+                </>
+              )
+            })()}
+          </div>
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {slotData.map(({ slot, label, product, offer }) => {
             if (!product) return null

@@ -99,6 +99,7 @@ export default async function UpgradePage(props: {
         initialRes={initialRes}
         initialTab={initialTab}
         initialGpuQuery={sp.gpu}
+        initialCpuQuery={sp.cpu}
         initialFpsByCpu={initialFpsByCpu}
       />
 
