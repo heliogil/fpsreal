@@ -27,6 +27,9 @@ export const metadata: Metadata = {
   description:
     'Comparador brasileiro de PCs gamer. Com seu orçamento e seus jogos, o melhor R$ por FPS hoje — e cada build medida contra o Rei. A gente não inventa FPS: toda métrica com fonte, data e banda de confiança.',
   manifest: '/manifest.webmanifest',
+  other: {
+    lomadee: '2324685',
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: '48x48' },
