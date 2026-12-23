@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-12-23T00:51:44Z",
+  "mode": "standard_headless_no_evasion",
+  "stores": {
+    "terabyte": {
+      "store": "terabyte",
+      "sample_size": 10,
+      "attempted": 2,
+      "ok_jsonld": 0,
+      "ok_no_jsonld": 0,
+      "blocked": 2,
+      "errors": 0,
+      "stopped_early": true,
+      "block_reasons": [
+        "cloudflare_challenge_403",
+        "cloudflare_challenge_403"
+      ],
+      "total_ms": 3563.3,
+      "items": [
+        {
+          "url": "https://www.terabyteshop.com.br/produto/44644/fonte-deepcool-gamerstorm-pq850g-850w-full-modular-80-plus-gold-cybenetics-platinum-atx-31-pcie-51-pfc-ativo-preto-r-pq850g-fd1b-jgwo-v1",
+          "status": "bloqueado",
+          "http_status": 403,
+          "reason": "cloudflare_challenge_403",
+          "elapsed_ms": 2290.9
+        },
+        {
+          "url": "https://www.terabyteshop.com.br/produto/43166/fonte-cooler-master-mwe-gold-750-v3-750w-80-plus-gold-atx-31-pcie-51-pfc-ativo-full-modular-preto-mpx-7503-afag-2ebbr",
+          "status": "bloqueado",
+          "http_status": 403,
+          "reason": "cloudflare_challenge_403",
+          "elapsed_ms": 1272.4
+        }
+      ],
+      "avg_ms": 1781.7,
+      "success_rate_pct": 0.0
+    },
+    "pichau": {
+      "store": "pichau",
+      "sample_size": 10,
+      "attempted": 2,
+      "ok_jsonld": 0,
+      "ok_no_jsonld": 0,
+      "blocked": 2,
+      "errors": 0,
+      "stopped_early": true,
+      "block_reasons": [
+        "cloudflare_challenge_403",
+        "cloudflare_challenge_403"
+      ],
+      "total_ms": 2596.6000000000004,
+      "items": [
+        {
+          "url": "https://www.pichau.com.br/placa-de-video-powercolor-radeon-rx-9070-gre-reaper-12gb-gddr6-192-bit-rx9070gre-12g-a-nac",
+          "status": "bloqueado",
+          "http_status": 403,
+          "reason": "cloudflare_challenge_403",
+          "elapsed_ms": 1340.7
+        },
+        {
+          "url": "https://www.pichau.com.br/placa-de-video-gigabyte-geforce-rtx-5060-windforce-max-oc-8gb-gddr7-128-bit-gv-n5060wf2max-oc-8gd-nac",
+          "status": "bloqueado",
+          "http_status": 403,
+          "reason": "cloudflare_challenge_403",
+          "elapsed_ms": 1255.9
+        }
+      ],
+      "avg_ms": 1298.3,
+      "success_rate_pct": 0.0
+    }
+  }
+}
