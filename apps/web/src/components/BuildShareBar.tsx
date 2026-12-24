@@ -6,10 +6,12 @@ export default function BuildShareBar({
   components,
   contactEmail,
   label = 'build',
+  slug,
 }: {
   components: Record<string, number | undefined>
   contactEmail?: string
   label?: string
+  slug?: string
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -44,6 +46,19 @@ export default function BuildShareBar({
       >
         {copied ? 'Link da build copiado ✓' : 'Copiar link da build'}
       </button>
+
+      {slug && (
+        <a
+          href={`/build/${slug}/orcamento`}
+          className="px-3 py-1.5 rounded font-semibold"
+          style={{
+            border: '1px solid var(--accent-gold, #C9A24B)',
+            color: 'var(--accent-gold, #C9A24B)',
+          }}
+        >
+          Orçamento PDF (loja)
+        </a>
+      )}
 
       {mailto && (
         <a

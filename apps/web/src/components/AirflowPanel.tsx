@@ -71,6 +71,21 @@ export default function AirflowPanel({ airflow }: AirflowPanelProps) {
       )}
 
       <p className="text-xs text-secondary mt-3 italic">{airflow.confidence}</p>
+
+      <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="text-secondary">
+          {airflow.pressure_balance === 'negative'
+            ? '⚠ Pressão negativa: confira fans com maior CFM/R$.'
+            : 'Quer testar outras posições de fan, filtro e ruído (dBA)?'}
+        </span>
+        <a
+          href={airflow.pressure_balance === 'negative' ? '/airflow?preset=balanced-4' : '/airflow'}
+          className="font-semibold"
+          style={{ color: 'var(--accent-gold, #C9A24B)' }}
+        >
+          Simular fluxo grátis →
+        </a>
+      </div>
     </div>
   )
 }

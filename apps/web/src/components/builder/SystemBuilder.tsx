@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { partSpecsSummary } from '@/lib/labels'
 import type { LiveCaseOption, LiveInterior, LiveProduct } from '@/lib/live-server'
 import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
+import HardwareDetectChip from '@/components/HardwareDetectChip'
 
 export type BuilderOffer = {
   merchant_id: number
@@ -405,6 +406,28 @@ export default function SystemBuilder({
 
   return (
     <div>
+      {/* ── Detecção automática de GPU via WebGL (1 clique) ── */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <HardwareDetectChip
+          onUseGpu={(detectedName) => {
+            const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+            const target = norm(detectedName)
+            const hit = catalog.gpu.find((g) => {
+              const gn = norm(g.name)
+              return gn.includes(target) || target.includes(gn)
+            })
+            if (hit) setSel((prev) => ({ ...prev, gpu: hit.id }))
+          }}
+        />
+        <a
+          href="/airflow"
+          className="text-xs font-semibold hover:underline"
+          style={{ color: 'var(--accent-gold, #C9A24B)' }}
+        >
+          Abrir simulador de fluxo de ar e ruído (dBA) →
+        </a>
+      </div>
+
       {/* ── Barra fixa de telemetria (Número-herói: R$/FPS + Preço + Prova) ── */}
       <div className="builder-sticky mb-6" style={{ padding: '16px 20px' }}>
         <div className="flex flex-wrap items-center justify-between gap-4">
