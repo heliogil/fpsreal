@@ -336,11 +336,10 @@ export default function AirflowScene3D({
         addBox(125 * MM, 3 * MM, 6 * MM, 0.0, ry, -W / 2 + 0.48, accentGoldMat)
       }
 
-      // GPU VERTICAL na parede direita em mm reais (RX 9060 XT 3-fan ≈ 285 × 44 × 118 mm),
-      // posicionada rente à base (folga ~35 mm do piso, quase encostando na altura da fan inferior)
+      // GPU VERTICAL na parede direita em mm reais (folga real de 35 mm = 3,5 cm até a parede direita!)
       const maxGpuH = H - 0.45
       const gpuLen = Math.min(maxGpuH, gpuTargetLenMm * MM)
-      const gpuX = D / 2 - gpuThick / 2 - 0.12
+      const gpuX = D / 2 - gpuThick / 2 - 35 * MM
       const gpuY = gpuLen / 2 + 0.36
       addBox(gpuThick, gpuLen, gpuWidth, gpuX, gpuY, -0.04, steelMat)
       addBox(4 * MM, gpuLen, gpuWidth + 0.02, gpuX - gpuThick / 2 - 0.02, gpuY, -0.04, aluMat)
