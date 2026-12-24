@@ -50,6 +50,27 @@ export interface GpuProfile {
 
 export const CASE_PROFILES: ReadonlyArray<CaseProfile> = [
   {
+    id: 'deepcool-ch170-plus',
+    name: 'DeepCool CH170 PLUS (Vertical mATX)',
+    brand: 'DeepCool',
+    layout: 'vertical-tower',
+    depthMm: 272,
+    heightMm: 395,
+    widthMm: 188,
+    extDimsLabel: '290×424,5×195 mm',
+    volumeL: 20,
+    maxGpuMm: 328,
+    meshFaces: ['front', 'top', 'bottom', 'rear'],
+    note: 'Torre vertical mATX super compacta (~20 L útil; 24 L ext.) — GPU máx 342 mm (328 mm c/ fan topo)',
+    source: 'Ficha oficial DeepCool CH170 PLUS',
+    blockedSlots: {
+      'front-high': 'Ocupado pela Fonte ATX',
+      'top-front': 'Ocupado pela Fonte ATX',
+      rear: 'Ocupado pela GPU vertical',
+      'bottom-rear': 'Sem espaço (base 1 fan)',
+    },
+  },
+  {
     id: 'deepcool-ch270',
     name: 'DeepCool CH270 DIGITAL (Vertical mATX)',
     brand: 'DeepCool',

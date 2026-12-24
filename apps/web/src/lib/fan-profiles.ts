@@ -230,10 +230,10 @@ export interface AirflowPreset {
 export const AIRFLOW_PRESETS: ReadonlyArray<AirflowPreset> = [
   {
     id: 'vertical-aio-gpu-right',
-    name: 'DeepCool Vertical (AIO Esq + Topo/Base + GPU Dir)',
-    description: 'DeepCool CH270 vertical compacto (~32 L) com AIO 240 intake na esquerda, topo/base e GPU vertical na direita',
+    name: 'DeepCool CH170 PLUS (AIO Esq + Topo/Base + GPU Dir)',
+    description: 'DeepCool CH170 PLUS vertical compacto (~20 L útil) com AIO 240 intake na esquerda, topo/base e GPU vertical na direita',
     dustFilter: true,
-    caseProfileId: 'deepcool-ch270',
+    caseProfileId: 'deepcool-ch170-plus',
     caseLayout: 'vertical-tower',
     coolerMode: 'aio-240-front-in',
     gpuExhaustMode: 'right-exhaust',
