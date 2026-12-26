@@ -179,9 +179,9 @@ export type FanRole = 'none' | 'in' | 'out'
 
 export type CoolerMode = 'air-tower' | 'aio-240-front-in' | 'aio-240-top-out'
 export type GpuExhaustMode = 'right-exhaust' | 'right-intake' | 'standard'
-export type GpuFanCount = 1 | 2 | 3
-export type CaseLayout = 'mid-tower' | 'vertical-tower'
 export type PsuAirflowMode = 'isolated' | 'internal-exhaust'
+
+import type { CaseLayout, FanSlotId, GpuFanCount } from '@/lib/hardware-dimensions'
 
 export {
   CASE_PROFILES,
@@ -189,19 +189,12 @@ export {
   getCaseProfile,
   getGpuProfile,
   matchGpuProfileByName,
+  type CaseLayout,
   type CaseProfile,
+  type FanSlotId,
+  type GpuFanCount,
   type GpuProfile,
 } from '@/lib/hardware-dimensions'
-
-export type FanSlotId =
-  | 'front-low'
-  | 'front-mid'
-  | 'front-high'
-  | 'rear'
-  | 'top-rear'
-  | 'top-front'
-  | 'bottom-front'
-  | 'bottom-rear'
 
 export interface FanSlotConfig {
   id: FanSlotId
@@ -405,6 +398,42 @@ export function estimateFanOutput(
 
 export type ThermalStatus = 'seguro' | 'quente' | 'limite'
 
+export interface NoiseSourceEntry {
+  id: string
+  label: string
+  kind: 'fan' | 'gpu' | 'pump'
+  slotId?: FanSlotId
+  dba: number
+  /** Percentual da energia acústica total (escala linear 10^(dBA/10)) */
+  sharePct: number
+  rpm?: number
+}
+
+export interface NoiseReference {
+  short: string
+  everyday: string
+  color: string
+  /** Posição normalizada 0..100 na régua 20..48 dBA */
+  barPct: number
+}
+
+export function getNoiseReference(dba: number): NoiseReference {
+  const barPct = Math.max(4, Math.min(100, Math.round(((dba - 20) / (48 - 20)) * 100)))
+  if (dba <= 27) {
+    return { short: 'Quase inaudível', everyday: 'Quarto à noite (~25 dBA)', color: '#7fd6a3', barPct }
+  }
+  if (dba <= 32) {
+    return { short: 'Silencioso', everyday: 'Biblioteca silenciosa (~30 dBA)', color: '#7fd6a3', barPct }
+  }
+  if (dba <= 37) {
+    return { short: 'Audível', everyday: 'Escritório / ar-condicionado (~35 dBA)', color: '#facc15', barPct }
+  }
+  if (dba <= 42) {
+    return { short: 'Perceptível', everyday: 'Geladeira / conversa baixa (~40 dBA)', color: '#f97316', barPct }
+  }
+  return { short: 'Barulhento', everyday: 'Audível mesmo de fone aberto (43+ dBA)', color: '#ef4444', barPct }
+}
+
 export interface SimulationSummary {
   intakeCfm: number
   exhaustCfm: number
@@ -413,6 +442,12 @@ export interface SimulationSummary {
   pressureBalance: 'positiva' | 'neutra' | 'negativa'
   estimatedPa: number
   totalDba: number
+  gpuNoiseDba: number
+  pumpNoiseDba: number
+  caseFansDba: number
+  avgActiveRpm: number
+  noiseSources: NoiseSourceEntry[]
+  dominantNoiseSource: NoiseSourceEntry | null
   gpuIntakeBias: number
   gpuTempDeltaEst: number
   cpuTempDeltaEst: number
@@ -449,7 +484,18 @@ export function evaluateAirflowConfig(
   let gpuIntakeCfm = 0
   let cpuIntakeCfm = 0
   let activeCount = 0
+  let rpmSum = 0
+  let caseSoundEnergy = 0
   let soundEnergy = 0
+  const rawNoiseSources: Array<{
+    id: string
+    label: string
+    kind: 'fan' | 'gpu' | 'pump'
+    slotId?: FanSlotId
+    dba: number
+    energy: number
+    rpm?: number
+  }> = []
   const perSlot = {} as Record<FanSlotId, FanOutput>
 
   for (const s of slots) {
@@ -462,7 +508,19 @@ export function evaluateAirflowConfig(
     const out = estimateFanOutput(fan, s.rpm, needsFilter, onRad)
     perSlot[s.id] = out
     activeCount += 1
-    soundEnergy += Math.pow(10, out.dba / 10)
+    rpmSum += s.rpm
+    const fanEnergy = Math.pow(10, out.dba / 10)
+    caseSoundEnergy += fanEnergy
+    soundEnergy += fanEnergy
+    rawNoiseSources.push({
+      id: `slot-${s.id}`,
+      label: `${s.label}${onRad ? ' (Rad)' : ''}`,
+      kind: 'fan',
+      slotId: s.id,
+      dba: out.dba,
+      energy: fanEnergy,
+      rpm: s.rpm,
+    })
 
     if (s.role === 'in') {
       intakeCfm += out.cfm
@@ -508,12 +566,44 @@ export function evaluateAirflowConfig(
   const estimatedPa = Number((netCfm * 0.042).toFixed(1))
 
   // Bomba de AIO + ruído das fans da GPU (menos fans precisam girar mais rápido -> mais ruído)
-  if (coolerMode !== 'air-tower') {
-    soundEnergy += Math.pow(10, 18 / 10)
+  const pumpNoiseDba = coolerMode !== 'air-tower' ? 18.0 : 0
+  if (pumpNoiseDba > 0) {
+    const pumpEnergy = Math.pow(10, pumpNoiseDba / 10)
+    soundEnergy += pumpEnergy
+    rawNoiseSources.push({
+      id: 'aio-pump',
+      label: 'Bomba Water Cooler (AIO)',
+      kind: 'pump',
+      dba: pumpNoiseDba,
+      energy: pumpEnergy,
+    })
   }
   const gpuNoiseDba = gpuFanCount === 1 ? 34 : gpuFanCount === 2 ? 29.5 : 26.5
-  soundEnergy += Math.pow(10, gpuNoiseDba / 10)
+  const gpuEnergy = Math.pow(10, gpuNoiseDba / 10)
+  soundEnergy += gpuEnergy
+  rawNoiseSources.push({
+    id: 'gpu-fans',
+    label: `GPU (${gpuFanCount === 1 ? '1 fan' : `${gpuFanCount} fans`})`,
+    kind: 'gpu',
+    dba: gpuNoiseDba,
+    energy: gpuEnergy,
+  })
+
   const totalDba = soundEnergy > 0 ? Number((10 * Math.log10(soundEnergy)).toFixed(1)) : 0
+  const caseFansDba = caseSoundEnergy > 0 ? Number((10 * Math.log10(caseSoundEnergy)).toFixed(1)) : 0
+  const avgActiveRpm = activeCount > 0 ? Math.round(rpmSum / activeCount) : 0
+  const noiseSources: NoiseSourceEntry[] = rawNoiseSources
+    .map((src) => ({
+      id: src.id,
+      label: src.label,
+      kind: src.kind,
+      slotId: src.slotId,
+      dba: src.dba,
+      sharePct: soundEnergy > 0 ? Math.round((src.energy / soundEnergy) * 100) : 0,
+      rpm: src.rpm,
+    }))
+    .sort((a, b) => b.dba - a.dba)
+  const dominantNoiseSource = noiseSources[0] ?? null
   const gpuIntakeBias = effectiveIntake > 0 ? Math.min(1, (gpuIntakeCfm + gpuIntakeAssistCfm) / Math.max(1, effectiveIntake)) : 0
 
   const preheatedIntakeC = coolerMode === 'aio-240-front-in' ? Number((4.8 * (cpuTdpW / 105)).toFixed(1)) : 0
@@ -597,6 +687,12 @@ export function evaluateAirflowConfig(
     pressureBalance,
     estimatedPa,
     totalDba,
+    gpuNoiseDba,
+    pumpNoiseDba,
+    caseFansDba,
+    avgActiveRpm,
+    noiseSources,
+    dominantNoiseSource,
     gpuIntakeBias: Number(gpuIntakeBias.toFixed(2)),
     gpuTempDeltaEst: gpuDeltaFinal,
     cpuTempDeltaEst: cpuDeltaFinal,
