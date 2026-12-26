@@ -4,10 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LiveCaseOption, LiveInterior, LiveProduct } from '@/lib/live-server'
 import GabineteVivo from './GabineteVivo'
 
-// O three.js vem num pedaço à parte, baixado assim que a página fica ociosa
-// (não espera o visitante chegar ao cartão): quando o cartão aparece, o 3D já
-// está pronto. Até lá o cartão mostra o corte 2D leve — nunca "carregando".
-type Viewer3DType = typeof import('./Viewer3D').default
+// Motor 3D unificado (CAD 1:100 mm + Navier-Stokes 2D), baixado em lazy-load
+// assim que a página fica ociosa — mesmo motor da Capa, /airflow e /captura/airflow.
+type UnifiedViewportType = typeof import('./UnifiedAirflowViewport').default
 
 const VIEW_PREF_KEY = 'reidofps:viewer'
 /** 3D por padrão onde houver WebGL (no toque, deslizar na vertical continua a
@@ -103,7 +102,7 @@ async function fetchSwap(
 }
 
 export default function GabineteVivoLive({
-  initial, products, offers, components: buildComponents, cases = [], totalBrl, modelHref,
+  initial, products, offers, components: buildComponents, cases = [], totalBrl,
 }: {
   initial: LiveInterior
   products: Products
@@ -112,21 +111,21 @@ export default function GabineteVivoLive({
   cases?: LiveCaseOption[]
   /** preço total da build como a página mostra (base do custo/FPS da troca) */
   totalBrl?: number
-  /** GET do .gltf da build original (download) */
+  /** mantido por compatibilidade de assinatura */
   modelHref?: string
 }) {
   // o HTML do servidor é sempre o 2D (Google, og, sem JS); o 3D entra depois
   const [show3d, setShow3d] = useState(false)
   useEffect(() => { if (prefers3d()) setShow3d(true) }, [])
-  const [V3D, setV3D] = useState<Viewer3DType | null>(null)
+  const [Viewport3D, setViewport3D] = useState<UnifiedViewportType | null>(null)
   useEffect(() => {
-    if (!show3d || V3D) return
+    if (!show3d || Viewport3D) return
     let off = false
-    const load = () => { void import('./Viewer3D').then((m) => { if (!off) setV3D(() => m.default) }) }
+    const load = () => { void import('./UnifiedAirflowViewport').then((m) => { if (!off) setViewport3D(() => m.default) }) }
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     if (w.requestIdleCallback) w.requestIdleCallback(load, { timeout: 1500 }); else setTimeout(load, 300)
     return () => { off = true }
-  }, [show3d, V3D])
+  }, [show3d, Viewport3D])
   // a cena 3D (WebGL) só é criada quando o cartão chega perto da tela
   const [near, setNear] = useState(false)
   const nearRef = useRef<HTMLDivElement>(null)
@@ -361,10 +360,8 @@ export default function GabineteVivoLive({
           onClearWhatIf={clearWhatIf}
           pending={pending}
           compact={!!compare}
-          scene={show3d && near && V3D && !compare ? ({ picked, onPick, placeholder }) => (
-            <V3D embedded components={components} whatIfFans={whatIf} interior={interior}
-              onToggleFan={toggleFan} downloadHref={swapped ? undefined : modelHref} placeholder={placeholder}
-              onPick={onPick} picked={picked} />
+          scene={show3d && near && Viewport3D && !compare ? () => (
+            <Viewport3D interior={interior} />
           ) : undefined}
         />
         {compare && (

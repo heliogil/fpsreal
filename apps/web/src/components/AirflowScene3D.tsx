@@ -250,10 +250,10 @@ export default function AirflowScene3D({
     controls.maxPolarAngle = Math.PI * 0.62
     controls.update()
 
-    // Pêndulo cinematográfico de 200° (−100° a +100° pelo lado do vidro/frente/GPU, sem mostrar costas fechadas!)
+    // Pêndulo cinematográfico suave de ±42° (84° total pelo lado do vidro: nunca fecha em placa lateral preta!)
     let userTookControl = false
-    let swingPhase = 0.34 // começa no ângulo 3/4 clássico
-    const maxSwingRad = (100 * Math.PI) / 180 // ±100° = arco total de 200°
+    let swingPhase = 0.45 // começa no ângulo 3/4 clássico (~+18°)
+    const maxSwingRad = (42 * Math.PI) / 180 // ±42° = sempre enxergando o interior, AIO, GPU e fluxo!
 
     // Na capa, pausa o pêndulo automático no momento em que o usuário arrasta para inspecionar
     const onControlStart = () => {
@@ -720,7 +720,7 @@ export default function AirflowScene3D({
       lastTime = now
 
       if (autoRotateRef.current && !userTookControl && !pausedRef.current) {
-        swingPhase += dt * 0.42
+        swingPhase += dt * 0.22
         const az = Math.sin(swingPhase) * maxSwingRad
         const dxCam = camera.position.x - controls.target.x
         const dzCam = camera.position.z - controls.target.z
