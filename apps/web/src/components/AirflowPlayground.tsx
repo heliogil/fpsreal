@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import {
   AIRFLOW_PRESETS,
@@ -12,6 +12,7 @@ import {
   getCaseProfile,
   getFanProfile,
   getGpuProfile,
+  getNoiseReference,
   isRadiatorSlot,
   matchGpuProfileByName,
   recommendFansForDeficit,
@@ -26,6 +27,7 @@ import {
   type SimulationSummary,
 } from '@/lib/fan-profiles'
 import { solveAirflowClient, type FlowFieldResult } from '@/lib/airflow-webgpu'
+import { AirflowAudioEngine } from '@/lib/airflow-audio'
 import HardwareDetectChip from '@/components/HardwareDetectChip'
 
 const AirflowScene3D = dynamic(() => import('@/components/AirflowScene3D'), {
@@ -81,6 +83,9 @@ export default function AirflowPlayground({
   const [scenarioA, setScenarioA] = useState<{ label: string; summary: SimulationSummary } | null>(null)
   const [field, setField] = useState<FlowFieldResult | null>(null)
   const [solving, setSolving] = useState<boolean>(false)
+  const [showNoise, setShowNoise] = useState<boolean>(false)
+  const [audioEnabled, setAudioEnabled] = useState<boolean>(false)
+  const audioRef = useRef<AirflowAudioEngine | null>(null)
 
   const caseProfile = useMemo(() => getCaseProfile(caseProfileId), [caseProfileId])
   const gpuProfile = useMemo(() => getGpuProfile(gpuProfileId), [gpuProfileId])
@@ -105,6 +110,50 @@ export default function AirflowPlayground({
     [slots, fan, dustFilter, ambientC, coolerMode, gpuExhaustMode, gpuProfile, gpuFanCount, psuMode],
   )
   const recs = useMemo(() => recommendFansForDeficit(fanId), [fanId])
+  const noiseRef = useMemo(() => getNoiseReference(summary.totalDba), [summary.totalDba])
+
+  // Atualiza áudio comparativo em tempo real quando ligado e limpa ao desmontar
+  useEffect(() => {
+    const engine = audioRef.current
+    if (!engine) return
+    if (audioEnabled) {
+      engine.update({
+        totalDba: summary.totalDba,
+        avgRpm: summary.avgActiveRpm,
+        activeFans: summary.activeCount,
+        hasPump: coolerMode !== 'air-tower',
+        gpuFanCount,
+      })
+    } else {
+      engine.stop()
+    }
+  }, [audioEnabled, summary.totalDba, summary.avgActiveRpm, summary.activeCount, coolerMode, gpuFanCount])
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.dispose()
+      audioRef.current = null
+    }
+  }, [])
+
+  function handleToggleAudio() {
+    if (!audioRef.current) {
+      audioRef.current = new AirflowAudioEngine()
+    }
+    if (audioEnabled) {
+      audioRef.current.stop()
+      setAudioEnabled(false)
+    } else {
+      const ok = audioRef.current.start({
+        totalDba: summary.totalDba,
+        avgRpm: summary.avgActiveRpm,
+        activeFans: summary.activeCount,
+        hasPump: coolerMode !== 'air-tower',
+        gpuFanCount,
+      })
+      if (ok) setAudioEnabled(true)
+    }
+  }
 
   useEffect(() => {
     let alive = true
@@ -254,6 +303,11 @@ export default function AirflowPlayground({
             field={field}
             solving={solving}
             compact={compact}
+            noiseSummary={summary}
+            showNoise={showNoise}
+            onToggleNoise={() => setShowNoise((v) => !v)}
+            audioEnabled={audioEnabled}
+            onToggleAudio={handleToggleAudio}
             onCycleSlot={updateSlotRole}
           />
 
@@ -316,11 +370,57 @@ export default function AirflowPlayground({
                 </>
               )
             })()}
-            <div className="rounded-lg border p-2.5 space-y-1" style={{ borderColor: 'var(--border, #2b2d33)', background: 'var(--elevated, #15171c)' }}>
-              <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--dim, #a7a5a0)' }}>Ruído total</div>
-              <div className="font-mono text-xl font-bold whitespace-nowrap">{summary.totalDba.toFixed(1)} dBA</div>
-              <div className="text-[10px]" style={{ color: 'var(--dim2, #8b8984)' }}>
-                {summary.totalDba <= 32 ? '● Silencioso' : summary.totalDba <= 38 ? '● Audível' : '⚠ Barulhento'} · {summary.activeCount} fans
+            <div
+              className="rounded-lg border p-2.5 space-y-1 transition"
+              style={{
+                borderColor: showNoise ? 'rgba(192, 132, 252, 0.55)' : 'var(--border, #2b2d33)',
+                background: showNoise ? 'rgba(88, 28, 135, 0.14)' : 'var(--elevated, #15171c)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--dim, #a7a5a0)' }}>Ruído total</span>
+                {!compact && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowNoise((v) => !v)}
+                      className="rounded px-1.5 py-0.5 text-[9px] font-semibold transition"
+                      style={{
+                        background: showNoise ? 'rgba(168,85,247,0.3)' : '#232730',
+                        color: showNoise ? '#e9d5ff' : '#cbd5e1',
+                      }}
+                      title="Abrir mapa 3D e detalhamento de decibéis por fan"
+                    >
+                      {showNoise ? 'Mapa ON' : 'Ver dBA'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleAudio}
+                      className="rounded px-1.5 py-0.5 text-[9px] font-semibold transition"
+                      style={{
+                        background: audioEnabled ? 'rgba(16,185,129,0.28)' : '#232730',
+                        color: audioEnabled ? '#6ee7b7' : '#cbd5e1',
+                      }}
+                      title="Ouvir simulação comparativa de ruído (Web Audio API)"
+                    >
+                      {audioEnabled ? '🔊' : '🔇'}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-xl font-bold whitespace-nowrap" style={{ color: noiseRef.color }}>
+                  {summary.totalDba.toFixed(1)} dBA
+                </span>
+                <span className="text-[10px] font-semibold" style={{ color: noiseRef.color }}>
+                  {noiseRef.short}
+                </span>
+              </div>
+              <div className="h-1 w-full rounded bg-[#232730] overflow-hidden">
+                <div className="h-full rounded transition-all" style={{ width: `${noiseRef.barPct}%`, background: noiseRef.color }} />
+              </div>
+              <div className="text-[10px] truncate" style={{ color: 'var(--dim2, #8b8984)' }} title={noiseRef.everyday}>
+                {noiseRef.everyday} · {summary.activeCount} fans
               </div>
             </div>
             <div className="rounded-lg border p-2.5 space-y-1" style={{ borderColor: 'var(--border, #2b2d33)', background: 'var(--elevated, #15171c)' }}>
@@ -343,6 +443,105 @@ export default function AirflowPlayground({
               </div>
             </div>
           </div>
+
+          {/* Raio-X Acústico (dBA por fonte + régua prática + áudio comparativo) */}
+          {!compact && showNoise && (
+            <div
+              className="rounded-lg border px-4 py-3 text-xs space-y-3"
+              style={{ borderColor: 'rgba(192, 132, 252, 0.38)', background: 'rgba(88, 28, 135, 0.09)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-semibold" style={{ color: '#f3e8ff' }}>
+                    Raio-X Acústico — Soma logarítmica ({summary.totalDba.toFixed(1)} dBA)
+                  </div>
+                  <div className="text-[11px]" style={{ color: '#d8b4fe' }}>
+                    Referência prática: <strong>{noiseRef.everyday}</strong>
+                    {summary.dominantNoiseSource && (
+                      <>
+                        {' '}· Maior fonte:{' '}
+                        <strong style={{ color: '#fca5a5' }}>
+                          {summary.dominantNoiseSource.label} ({summary.dominantNoiseSource.dba.toFixed(1)} dBA, {summary.dominantNoiseSource.sharePct}% da energia)
+                        </strong>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleAudio}
+                  className="rounded-md border px-2.5 py-1 text-[11px] font-semibold transition"
+                  style={{
+                    borderColor: audioEnabled ? 'rgba(52,211,153,0.55)' : 'rgba(192,132,252,0.45)',
+                    background: audioEnabled ? 'rgba(16,185,129,0.2)' : 'rgba(168,85,247,0.16)',
+                    color: audioEnabled ? '#6ee7b7' : '#e9d5ff',
+                  }}
+                >
+                  {audioEnabled ? '🔊 Parar áudio comparativo' : '🔇 Ouvir ruído (comparativo)'}
+                </button>
+              </div>
+
+              {/* Régua visual 20..48 dBA */}
+              <div className="space-y-1">
+                <div className="relative h-2 w-full rounded-full overflow-hidden" style={{ background: 'linear-gradient(90deg, #22c55e 0%, #84cc16 32%, #facc15 58%, #f97316 80%, #ef4444 100%)' }}>
+                  <div
+                    className="absolute top-0 bottom-0 w-1 bg-white shadow"
+                    style={{ left: `calc(${noiseRef.barPct}% - 2px)` }}
+                  />
+                </div>
+                <div className="flex justify-between font-mono text-[10px]" style={{ color: 'var(--dim, #a7a5a0)' }}>
+                  <span>20 dBA (Quarto)</span>
+                  <span>30 dBA (Biblioteca)</span>
+                  <span>38 dBA (Escritório)</span>
+                  <span>48 dBA (Alto)</span>
+                </div>
+              </div>
+
+              {/* Fontes ordenadas por dBA */}
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {summary.noiseSources.map((src, idx) => {
+                  const isDom = idx === 0
+                  const barW = Math.max(8, Math.min(100, src.sharePct))
+                  return (
+                    <div
+                      key={src.id}
+                      className="rounded border px-2.5 py-1.5 space-y-1"
+                      style={{
+                        borderColor: isDom ? 'rgba(248, 113, 113, 0.45)' : 'rgba(148, 163, 184, 0.16)',
+                        background: isDom ? 'rgba(239, 68, 68, 0.08)' : 'rgba(15, 18, 25, 0.55)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="truncate font-medium" style={{ color: isDom ? '#fecaca' : '#e2e8f0' }}>
+                          {isDom ? '★ ' : ''}
+                          {src.label}
+                          {src.rpm ? ` · ${src.rpm} RPM` : ''}
+                        </span>
+                        <span className="font-mono font-bold whitespace-nowrap" style={{ color: isDom ? '#fca5a5' : '#d8b4fe' }}>
+                          {src.dba.toFixed(1)} dBA <span className="font-normal text-[10px] opacity-80">({src.sharePct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-1 w-full rounded bg-[#232730] overflow-hidden">
+                        <div
+                          className="h-full rounded transition-all"
+                          style={{ width: `${barW}%`, background: isDom ? '#f87171' : '#a78bfa' }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="text-[10px]" style={{ color: 'var(--dim, #a7a5a0)' }}>
+                <strong>Dica acústica:</strong> decibéis somam em escala logarítmica — baixar a RPM da fonte marcada com ★ reduz muito mais o ruído total do que desligar uma fan já silenciosa.
+                {audioEnabled && (
+                  <>
+                    {' '}· <span style={{ color: '#6ee7b7' }}>O áudio sintetizado é <strong>comparativo</strong> (não calibrado em dBA real, pois depende do volume do seu fone/sistema).</span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Diagnóstico inteligente de hotspots & AIO */}
           {!compact && (
