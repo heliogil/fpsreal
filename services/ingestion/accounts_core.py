@@ -6,9 +6,13 @@ without a live database connection.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import os
 import secrets
+import threading
+import time
+from collections import deque
 from typing import Any, Optional
 
 import httpx
@@ -16,6 +20,12 @@ import httpx
 log = logging.getLogger("pcb.accounts")
 
 SESSION_COOKIE_NAME = "rf_session"
+OAUTH_STATE_COOKIE_NAME = "rf_oauth_state"
+OAUTH_STATE_MAX_AGE_S = 600  # 10 min
+MAGIC_LINK_IP_LIMIT = 5  # per minute
+MAGIC_LINK_IP_WINDOW_S = 60
+MAGIC_LINK_EMAIL_LIMIT = 3  # per hour
+MAGIC_LINK_EMAIL_WINDOW_S = 3600
 CONSENT_VERSION = "2026-12"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 
@@ -69,6 +79,75 @@ def generate_token(nbytes: int = 32) -> str:
 
 def hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def validate_oauth_state(
+    expected_cookie: Optional[str], provided_state: Optional[str]
+) -> bool:
+    """Constant-time validation of OAuth2 CSRF ``state`` parameter."""
+    if not expected_cookie or not provided_state:
+        return False
+    exp = expected_cookie.strip()
+    prov = provided_state.strip()
+    if not exp or not prov:
+        return False
+    return hmac.compare_digest(exp, prov)
+
+
+class MagicLinkRateLimiter:
+    """In-memory sliding-window limiter dedicated to magic-link requests.
+
+    Enforces independent caps per client IP (default 5/min) and per hashed
+    e-mail address (default 3/hour) to prevent e-mail bombing and Brevo quota
+    exhaustion. Raw e-mail addresses are never retained in memory.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_per_ip: int = MAGIC_LINK_IP_LIMIT,
+        ip_window_s: int = MAGIC_LINK_IP_WINDOW_S,
+        max_per_email: int = MAGIC_LINK_EMAIL_LIMIT,
+        email_window_s: int = MAGIC_LINK_EMAIL_WINDOW_S,
+    ) -> None:
+        self.max_per_ip = max_per_ip
+        self.ip_window_s = ip_window_s
+        self.max_per_email = max_per_email
+        self.email_window_s = email_window_s
+        self._lock = threading.Lock()
+        self._by_ip: dict[str, deque[float]] = {}
+        self._by_email: dict[str, deque[float]] = {}
+
+    @staticmethod
+    def _prune(bucket: deque[float], cutoff: float) -> None:
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+
+    def allow(self, ip: str, email: str, *, now: Optional[float] = None) -> bool:
+        ts = time.monotonic() if now is None else now
+        ip_key = (ip or "unknown").strip() or "unknown"
+        email_key = hash_token((email or "").strip().lower())
+
+        with self._lock:
+            ip_q = self._by_ip.setdefault(ip_key, deque())
+            em_q = self._by_email.setdefault(email_key, deque())
+            self._prune(ip_q, ts - self.ip_window_s)
+            self._prune(em_q, ts - self.email_window_s)
+
+            if len(ip_q) >= self.max_per_ip or len(em_q) >= self.max_per_email:
+                return False
+
+            ip_q.append(ts)
+            em_q.append(ts)
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._by_ip.clear()
+            self._by_email.clear()
+
+
+magic_link_limiter = MagicLinkRateLimiter()
 
 
 def should_alert(

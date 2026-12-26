@@ -25,7 +25,7 @@ from typing import Dict, Optional
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
@@ -34,6 +34,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from accounts_core import (
     ALLOWED_BUILD_SLOTS,
     CONSENT_VERSION,
+    OAUTH_STATE_COOKIE_NAME,
+    OAUTH_STATE_MAX_AGE_S,
     SESSION_COOKIE_NAME,
     compute_build_verdict,
     generate_token,
@@ -41,8 +43,10 @@ from accounts_core import (
     is_accounts_enabled,
     is_email_provider_configured,
     is_google_auth_configured,
+    magic_link_limiter,
     public_base_url,
     send_brevo_email,
+    validate_oauth_state,
 )
 from compat_core import Part, evaluate
 from deps import get_db
@@ -64,21 +68,56 @@ router = APIRouter(
 )
 
 
-def _set_session_cookie(response: Response, raw_token: str) -> None:
-    is_prod = os.environ.get("ENV", "production").lower() not in (
+_MAGIC_LINK_GENERIC_RESPONSE = {
+    "status": "sent",
+    "sent": True,
+    "message": "Link de acesso enviado para o seu e-mail.",
+}
+
+
+def _client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip() or "unknown"
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _is_prod() -> bool:
+    return os.environ.get("ENV", "production").lower() not in (
         "dev",
         "development",
         "local",
     )
+
+
+def _set_session_cookie(response: Response, raw_token: str) -> None:
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=raw_token,
         httponly=True,
-        secure=is_prod,
+        secure=_is_prod(),
         samesite="lax",
         max_age=_SESSION_DAYS * 86400,
         path="/",
     )
+
+
+def _set_oauth_state_cookie(response: Response, state: str) -> None:
+    response.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value=state,
+        httponly=True,
+        secure=_is_prod(),
+        samesite="lax",
+        max_age=OAUTH_STATE_MAX_AGE_S,
+        path="/",
+    )
+
+
+def _clear_oauth_state_cookie(response: Response) -> None:
+    response.delete_cookie(key=OAUTH_STATE_COOKIE_NAME, path="/")
 
 
 def _clear_session_cookie(response: Response) -> None:
@@ -182,6 +221,7 @@ async def auth_providers() -> dict:
 
 @router.get("/auth/google/start")
 async def google_start(
+    response: Response,
     consent_alerts: bool = False,
 ) -> dict:
     if not is_google_auth_configured():
@@ -192,6 +232,7 @@ async def google_start(
     client_id = os.environ["GOOGLE_CLIENT_ID"].strip()
     redirect_uri = f"{public_base_url()}/conta?provider=google"
     state = f"{generate_token(16)}.{'1' if consent_alerts else '0'}"
+    _set_oauth_state_cookie(response, state)
     params = urllib.parse.urlencode(
         {
             "client_id": client_id,
@@ -210,6 +251,7 @@ async def google_start(
 
 class GoogleCallbackIn(BaseModel):
     id_token: str = Field(..., min_length=20)
+    state: Optional[str] = Field(default=None, max_length=256)
     consent_personalization: bool = False
     consent_alerts: bool = False
 
@@ -218,12 +260,21 @@ class GoogleCallbackIn(BaseModel):
 async def google_callback(
     body: GoogleCallbackIn,
     response: Response,
+    rf_oauth_state: Optional[str] = Cookie(
+        default=None, alias=OAUTH_STATE_COOKIE_NAME
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     if not is_google_auth_configured():
         raise HTTPException(
             status_code=503,
             detail="Login Google ainda não configurado neste ambiente.",
+        )
+    _clear_oauth_state_cookie(response)
+    if not validate_oauth_state(rf_oauth_state, body.state):
+        raise HTTPException(
+            status_code=401,
+            detail="State OAuth inválido ou ausente.",
         )
     client_id = os.environ["GOOGLE_CLIENT_ID"].strip()
     try:
@@ -327,6 +378,7 @@ class MagicLinkRequestIn(BaseModel):
 @router.post("/auth/magic-link/request")
 async def magic_link_request(
     body: MagicLinkRequestIn,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     if not body.consent_personalization:
@@ -344,6 +396,11 @@ async def magic_link_request(
                 "Use o login com Google ou aguarde a ativação do e-mail."
             ),
         }
+
+    # Dedicated rate limit (5/min per IP, 3/hour per e-mail). On block, return
+    # the EXACT same payload as a normal send to preserve anti-enumeration (T9c).
+    if not magic_link_limiter.allow(_client_ip(request), body.email):
+        return dict(_MAGIC_LINK_GENERIC_RESPONSE)
 
     raw_token = generate_token(32)
     thash = hash_token(raw_token)
@@ -384,11 +441,7 @@ async def magic_link_request(
             "sent": False,
             "message": "Não foi possível enviar o e-mail agora. Tente novamente mais tarde.",
         }
-    return {
-        "status": "sent",
-        "sent": True,
-        "message": "Link de acesso enviado para o seu e-mail.",
-    }
+    return dict(_MAGIC_LINK_GENERIC_RESPONSE)
 
 
 class MagicLinkVerifyIn(BaseModel):
