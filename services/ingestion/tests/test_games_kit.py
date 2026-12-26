@@ -78,6 +78,45 @@ def test_parse_search_rows_enforces_brl_and_extracts_reviews():
     assert cs2.price_final_brl == 0.0
 
 
+def test_parsers_sanitize_hostile_urls_scripts_and_giant_titles():
+    hostile_html = """
+    <a href="javascript:alert(1)" data-ds-appid="111" class="search_result_row">
+      <span class="title"><script>alert(1)</script>Evil Game</span>
+      <div class="discount_block" data-price-final="1000" data-discount="0">
+        <div class="discount_final_price">R$ 10,00</div>
+      </div>
+    </a>
+    """
+    rows = parse_steam_search_rows(hostile_html)
+    assert len(rows) == 1
+    assert rows[0].url == "https://store.steampowered.com/app/111/"
+    assert "javascript:" not in rows[0].url.lower()
+    assert "script" not in rows[0].name.lower()
+    assert "alert(" not in rows[0].name.lower()
+    assert rows[0].name == "Evil Game"
+
+    giant_title = "A" * 50000 + "<script>alert(3)</script>"
+    parsed = parse_steam_appdetails(
+        999,
+        {
+            "999": {
+                "success": True,
+                "data": {
+                    "name": giant_title,
+                    "type": "game",
+                    "metacritic": {"score": 80, "url": "javascript:alert(4)"},
+                    "price_overview": {"currency": "BRL", "initial": 1000, "final": 500, "discount_percent": 50},
+                },
+            }
+        },
+    )
+    assert parsed is not None
+    assert len(parsed["name"]) <= 200
+    assert "script" not in parsed["name"].lower()
+    assert parsed["metacritic_url"] is None
+    assert parse_steam_appdetails(999, {"999": "not-a-dict"}) is None
+
+
 def test_parse_appdetails_rejects_non_brl_currency():
     payload = {
         "1245620": {

@@ -133,8 +133,8 @@ curl -sf http://127.0.0.1:8100/health
 ## 8. Segurança da Vertical de Jogos (Suíte T1–T30 · OWASP ASVS 5.0 & API Top 10 2023)
 
 > **Escopo:** Frentes 1, 2 e 3 (Catálogo Steam BR, Página de Jogo, Contas/Planos/Alertas) + sonda GG.deals + backfill local.  
-> **Última execução:** `2026-12-25` (pós-commit `382da4c`, produção somente leitura com todas as flags desligadas).  
-> **Placar consolidado T1–T30:** **22 PASS · 4 FAIL · 4 nao_confirmado**.  
+> **Última execução:** `2026-12-25` (pós-reparos `T23/T28/T29/T30`, produção somente leitura com todas as flags desligadas).  
+> **Placar consolidado T1–T30:** **26 PASS · 0 FAIL · 4 nao_confirmado**.  
 > **Referências:** OWASP ASVS 5.0 (nível-alvo L2 em auth, sessão, autorização e OAuth) e OWASP API Security Top 10 2023.
 
 ### Princípios Inegociáveis
@@ -152,19 +152,15 @@ curl -sf http://127.0.0.1:8100/health
   - `T9` corrigido (`MagicLinkRateLimiter`: `5/min` por IP e `3/hora` por e-mail em hash SHA-256; resposta idêntica ao bloquear).
   - `T10` com validação de `state` implementada (`rf_oauth_state` + `hmac.compare_digest`); permanece `nao_confirmado` até Hélio configurar `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no `.env` da VPS.
   - `T3` blindado (`.tmp/` e `*.db` no `.gitignore`); `T4` limpo (`.tmp/ggdeals_probe_report.json` removido).
-- **T19–T30 (expansão OWASP):** **5 PASS · 4 FAIL · 3 `nao_confirmado`**
-  - `PASS`: `T20` (mass assignment), `T21` (ciclo de vida da sessão), `T22` (headers/CSP/HSTS/TLS — cert válido por 76 dias), `T24` (erros/logs limpos; ressalva baixa: trilha de auditoria admin dedicada), `T27` (containers `pcb_*` só em `127.0.0.1` e SSH sem senha).
-  - `FAIL` abertos (ordem de correção):
-    1. **`T30` (`alta` · API10:2023):** `parse_steam_search_rows` aceita `href="javascript:alert(1)"` e `parse_steam_appdetails` aceita título de `50.025` chars com `<script>` sem truncar/sanitizar.
-    2. **`T29` (`média` · API4/API6:2023):** sem teto por usuário para criar `upgrade_plans` e `user_builds` extras em `routers/accounts.py`.
-    3. **`T28` (`média` · LGPD/ASVS):** sem rotina/cron de purga para `magic_link_tokens` e `user_sessions` vencidos.
-    4. **`T23` (`média` · ASVS V10):** sem PKCE (`code_challenge`/`code_verifier`) em `GET /accounts/auth/google/start`.
+- **T19–T30 (expansão OWASP, pós-reparos):** **9 PASS · 0 FAIL · 3 `nao_confirmado`**
+  - `PASS`: `T20` (mass assignment), `T21` (ciclo de vida da sessão), `T22` (headers/CSP/HSTS/TLS — cert válido por 76 dias), `T23` (PKCE S256 em `/auth/google/start` + `rf_oauth_verifier` `HttpOnly`/`Secure`/`SameSite=Lax`), `T24` (erros/logs limpos; ressalva baixa: trilha de auditoria admin dedicada), `T27` (containers `pcb_*` só em `127.0.0.1` e SSH sem senha), `T28` (script `python -m seed.purge_expired_auth` criado e testado), `T29` (tetos por usuário: `50` planos / `10` builds extras), `T30` (`sanitize_title` max 200 chars + remoção `<script>` + `safe_https_url` em `games_kit/parsers.py`).
   - `nao_confirmado`: `T19` (E2E BOLA/IDOR com contas A/B em Postgres de teste), `T25` (`npm audit` = 0 vulns; pendente `pip-audit` e pinning por SHA no CI), `T26` (OWASP ZAP em staging).
 
 ### Portão de Go-Live (Checklist)
-- [ ] Corrigir `T30` (`games_kit/parsers.py`: validar esquema `https://` + truncar/sanitizar títulos).
-- [ ] Corrigir `T29` (teto por usuário em `upgrade_plans` e `user_builds`), `T28` (cron de purga de tokens/sessões vencidos) e `T23` (PKCE no OAuth Google).
+- [x] Corrigir `T30` (`games_kit/parsers.py`: validar esquema `https://` + truncar/sanitizar títulos).
+- [x] Corrigir `T29` (teto por usuário em `upgrade_plans` e `user_builds`), `T28` (`seed.purge_expired_auth`) e `T23` (PKCE S256 no OAuth Google).
 - [ ] Configurar `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env` da VPS (`chmod 600 root:root`).
+- [ ] Agendar cron diário de `python -m seed.purge_expired_auth` quando `ACCOUNTS_ENABLED` for ligada.
 - [ ] Reexecutar E2E (`T8`, `T9`, `T10`, `T11`, `T12`, `T19`) em ambiente de teste com migration `e7a2b9c4d10f` aplicada e `ACCOUNTS_ENABLED=true`.
 - [ ] Rodar `pip-audit` (`T25`) e OWASP ZAP baseline contra staging (`T26`).
 - [ ] Somente após 100% dos itens acima e aprovação do Hélio: ligar flags em produção e agendar `seed.match_upgrade_plans`.

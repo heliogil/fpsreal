@@ -40,7 +40,12 @@ _FINAL_PRICE_RE = re.compile(r'<div\s+class="discount_final_price"[^>]*>(.*?)</d
 _REVIEW_TOOLTIP_RE = re.compile(r'data-tooltip-html="([^"]+)"', re.IGNORECASE)
 _REVIEW_PCT_RE = re.compile(r'(\d{1,3})\s*%')
 _REVIEW_TOTAL_RE = re.compile(r'das?\s+([\d\.,]+)\s+an[aá]lise|of\s+the\s+([\d\.,]+)\s+user\s+review', re.IGNORECASE)
+_SCRIPT_STYLE_RE = re.compile(
+    r'<(script|style)\b[^>]*>.*?</\1\s*>',
+    re.DOTALL | re.IGNORECASE,
+)
 _TAG_RE = re.compile(r'<[^>]+>')
+MAX_TITLE_LEN = 200
 _BRL_NUM_RE = re.compile(r'R\$\s*([\d\.]+,\d{2})')
 _BR_MONTHS = {
     "jan": 1, "fev": 2, "mar": 3, "abr": 4, "mai": 5, "jun": 6,
@@ -59,12 +64,32 @@ def slugify(text: str, max_len: int = 180) -> str:
 def strip_html(raw: str) -> str:
     if not raw:
         return ""
-    text = re.sub(r'<br\s*/?>', '\n', raw, flags=re.IGNORECASE)
+    text = _SCRIPT_STYLE_RE.sub(" ", raw)
+    text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
     text = re.sub(r'</li>', '\n', text, flags=re.IGNORECASE)
     text = _TAG_RE.sub(" ", text)
     text = html_lib.unescape(text)
     lines = [re.sub(r'\s+', ' ', ln).strip() for ln in text.splitlines()]
     return "\n".join(ln for ln in lines if ln)
+
+
+def sanitize_title(raw: Any, max_len: int = MAX_TITLE_LEN) -> str:
+    """Remove script/style blocks and HTML tags, normalize whitespace, truncate."""
+    if raw is None:
+        return ""
+    cleaned = strip_html(str(raw))
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    return cleaned[:max_len]
+
+
+def safe_https_url(raw: Any, *, fallback: Optional[str] = None) -> Optional[str]:
+    """Allow only absolute ``https://`` URLs (rejects ``javascript:``, ``data:``, etc.)."""
+    if not raw:
+        return fallback
+    u = html_lib.unescape(str(raw)).strip()
+    if u.lower().startswith("https://") and len(u) <= 2048 and not any(ch in u for ch in ("\r", "\n", "\x00")):
+        return u
+    return fallback
 
 
 def parse_brl_price_text(text: str) -> Optional[float]:
@@ -171,11 +196,13 @@ def parse_steam_search_rows(results_html: str, *, region: str = "br", currency: 
         is_bundle = bool(bundle_raw) or ("," in appid_raw)
 
         mt = _TITLE_RE.search(body)
-        name = strip_html(mt.group(1)) if mt else ""
+        name = sanitize_title(mt.group(1)) if mt else ""
         if not name:
             continue
 
-        href = html_lib.unescape(attrs.get("href") or f"https://store.steampowered.com/app/{appid}/").split("?")[0]
+        raw_href = html_lib.unescape(attrs.get("href") or f"https://store.steampowered.com/app/{appid}/").split("?")[0]
+        href = safe_https_url(raw_href, fallback=f"https://store.steampowered.com/app/{appid}/")
+        assert href is not None
         mr = _RELEASED_RE.search(body)
         released_text = strip_html(mr.group(1)) if mr else None
 
@@ -432,7 +459,7 @@ def parse_steam_appdetails(appid: int, payload: dict[str, Any]) -> Optional[dict
     if not isinstance(data, dict):
         return None
 
-    name = (data.get("name") or "").strip()
+    name = sanitize_title(data.get("name"))
     if not name:
         return None
 
@@ -518,7 +545,7 @@ def parse_steam_appdetails(appid: int, payload: dict[str, Any]) -> Optional[dict
     # Metacritic
     mc = data.get("metacritic")
     metacritic_score = mc.get("score") if isinstance(mc, dict) else None
-    metacritic_url = mc.get("url") if isinstance(mc, dict) else None
+    metacritic_url = safe_https_url(mc.get("url")) if isinstance(mc, dict) else None
 
     rel = data.get("release_date") if isinstance(data.get("release_date"), dict) else {}
     rel_text = rel.get("date")
@@ -552,7 +579,7 @@ def parse_browse_item(item: dict[str, Any]) -> Optional[dict[str, Any]]:
     appid = item.get("appid") or item.get("id")
     if not isinstance(appid, int):
         return None
-    name = (item.get("name") or "").strip()
+    name = sanitize_title(item.get("name"))
     if not name:
         return None
 

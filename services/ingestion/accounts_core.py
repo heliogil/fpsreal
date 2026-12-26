@@ -5,6 +5,7 @@ without a live database connection.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import logging
@@ -21,11 +22,14 @@ log = logging.getLogger("pcb.accounts")
 
 SESSION_COOKIE_NAME = "rf_session"
 OAUTH_STATE_COOKIE_NAME = "rf_oauth_state"
+OAUTH_VERIFIER_COOKIE_NAME = "rf_oauth_verifier"
 OAUTH_STATE_MAX_AGE_S = 600  # 10 min
 MAGIC_LINK_IP_LIMIT = 5  # per minute
 MAGIC_LINK_IP_WINDOW_S = 60
 MAGIC_LINK_EMAIL_LIMIT = 3  # per hour
 MAGIC_LINK_EMAIL_WINDOW_S = 3600
+MAX_UPGRADE_PLANS_PER_USER = 50
+MAX_EXTRA_BUILDS_PER_USER = 10
 CONSENT_VERSION = "2026-12"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 
@@ -79,6 +83,14 @@ def generate_token(nbytes: int = 32) -> str:
 
 def hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_pkce_pair() -> tuple[str, str]:
+    """Generate RFC 7636 PKCE ``(code_verifier, code_challenge)`` using S256."""
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
 
 
 def validate_oauth_state(

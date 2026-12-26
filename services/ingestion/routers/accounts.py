@@ -34,10 +34,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from accounts_core import (
     ALLOWED_BUILD_SLOTS,
     CONSENT_VERSION,
+    MAX_EXTRA_BUILDS_PER_USER,
+    MAX_UPGRADE_PLANS_PER_USER,
     OAUTH_STATE_COOKIE_NAME,
     OAUTH_STATE_MAX_AGE_S,
+    OAUTH_VERIFIER_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     compute_build_verdict,
+    generate_pkce_pair,
     generate_token,
     hash_token,
     is_accounts_enabled,
@@ -104,10 +108,19 @@ def _set_session_cookie(response: Response, raw_token: str) -> None:
     )
 
 
-def _set_oauth_state_cookie(response: Response, state: str) -> None:
+def _set_oauth_state_cookie(response: Response, state: str, code_verifier: str) -> None:
     response.set_cookie(
         key=OAUTH_STATE_COOKIE_NAME,
         value=state,
+        httponly=True,
+        secure=_is_prod(),
+        samesite="lax",
+        max_age=OAUTH_STATE_MAX_AGE_S,
+        path="/",
+    )
+    response.set_cookie(
+        key=OAUTH_VERIFIER_COOKIE_NAME,
+        value=code_verifier,
         httponly=True,
         secure=_is_prod(),
         samesite="lax",
@@ -118,6 +131,7 @@ def _set_oauth_state_cookie(response: Response, state: str) -> None:
 
 def _clear_oauth_state_cookie(response: Response) -> None:
     response.delete_cookie(key=OAUTH_STATE_COOKIE_NAME, path="/")
+    response.delete_cookie(key=OAUTH_VERIFIER_COOKIE_NAME, path="/")
 
 
 def _clear_session_cookie(response: Response) -> None:
@@ -232,7 +246,8 @@ async def google_start(
     client_id = os.environ["GOOGLE_CLIENT_ID"].strip()
     redirect_uri = f"{public_base_url()}/conta?provider=google"
     state = f"{generate_token(16)}.{'1' if consent_alerts else '0'}"
-    _set_oauth_state_cookie(response, state)
+    code_verifier, code_challenge = generate_pkce_pair()
+    _set_oauth_state_cookie(response, state, code_verifier)
     params = urllib.parse.urlencode(
         {
             "client_id": client_id,
@@ -240,12 +255,15 @@ async def google_start(
             "response_type": "code",
             "scope": "openid email profile",
             "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
             "prompt": "select_account",
         }
     )
     return {
         "auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}",
         "state": state,
+        "code_challenge_method": "S256",
     }
 
 
@@ -803,6 +821,24 @@ async def create_extra_build(
 ) -> dict:
     import json
 
+    current_extra = int(
+        (
+            await db.execute(
+                text(
+                    "SELECT COUNT(*) FROM user_builds "
+                    "WHERE user_id = :uid AND is_primary = false"
+                ),
+                {"uid": user["id"]},
+            )
+        ).scalar()
+        or 0
+    )
+    if current_extra >= MAX_EXTRA_BUILDS_PER_USER:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Limite de {MAX_EXTRA_BUILDS_PER_USER} builds extras atingido.",
+        )
+
     cleaned, compat = await _validate_build_components(db, body.components)
     row = (
         await db.execute(
@@ -1019,6 +1055,20 @@ async def create_plan(
     if not body.sku and not body.product_id:
         raise HTTPException(
             status_code=422, detail="Informe sku ou product_id da peça-alvo."
+        )
+    current_plans = int(
+        (
+            await db.execute(
+                text("SELECT COUNT(*) FROM upgrade_plans WHERE user_id = :uid"),
+                {"uid": user["id"]},
+            )
+        ).scalar()
+        or 0
+    )
+    if current_plans >= MAX_UPGRADE_PLANS_PER_USER:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Limite de {MAX_UPGRADE_PLANS_PER_USER} planos de upgrade atingido.",
         )
     if body.sku:
         prod = (

@@ -280,9 +280,14 @@ def test_google_oauth_state_endpoint_rejects_missing_or_tampered_state(monkeypat
 
     start_resp = client.get("/accounts/auth/google/start?consent_alerts=true")
     assert start_resp.status_code == 200
-    state = start_resp.json()["state"]
+    start_body = start_resp.json()
+    state = start_body["state"]
+    assert start_body["code_challenge_method"] == "S256"
+    assert "code_challenge=" in start_body["auth_url"]
+    assert "code_challenge_method=S256" in start_body["auth_url"]
     set_cookie = start_resp.headers.get("set-cookie", "")
     assert "rf_oauth_state=" in set_cookie
+    assert "rf_oauth_verifier=" in set_cookie
     assert "HttpOnly" in set_cookie
     assert "Secure" in set_cookie
     assert "SameSite=lax" in set_cookie
@@ -312,3 +317,106 @@ def test_google_oauth_state_endpoint_rejects_missing_or_tampered_state(monkeypat
         json={"id_token": fake_tok, "state": state, "consent_personalization": True},
     )
     assert r_missing_cookie.status_code == 401
+
+
+def test_per_user_caps_on_plans_and_extra_builds(monkeypatch):
+    import sys
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("ACCOUNTS_ENABLED", "true")
+    import accounts_core
+    acc_router = _load_accounts_router(monkeypatch)
+
+    class _CapDB:
+        def __init__(self, count: int):
+            self._count = count
+
+        async def execute(self, *args, **kwargs):
+            class _Res:
+                def __init__(self, val):
+                    self._val = val
+
+                def scalar(self):
+                    return self._val
+
+            return _Res(self._count)
+
+    async def _override_user():
+        return {"id": "00000000-0000-0000-0000-000000000001"}
+
+    async def _override_db_plans():
+        yield _CapDB(accounts_core.MAX_UPGRADE_PLANS_PER_USER)
+
+    app = FastAPI()
+    app.include_router(acc_router.router, prefix="/accounts")
+    app.dependency_overrides[acc_router._get_current_user] = _override_user
+    app.dependency_overrides[sys.modules["deps"].get_db] = _override_db_plans
+    client = TestClient(app)
+
+    r_plan = client.post(
+        "/accounts/plans",
+        json={"sku": "gpu-rtx-5060", "target_price_brl": 2500.0},
+    )
+    assert r_plan.status_code == 422
+    assert "Limite de" in r_plan.json()["detail"]
+
+    async def _override_db_builds():
+        yield _CapDB(accounts_core.MAX_EXTRA_BUILDS_PER_USER)
+
+    app.dependency_overrides[sys.modules["deps"].get_db] = _override_db_builds
+    r_build = client.post(
+        "/accounts/builds",
+        json={"name": "Build extra demais", "components": {}},
+    )
+    assert r_build.status_code == 422
+    assert "Limite de" in r_build.json()["detail"]
+
+
+def test_purge_expired_auth_rows(monkeypatch):
+    import importlib.util
+    import sys
+    import types
+    from pathlib import Path
+
+    if "seed.run_seed" not in sys.modules:
+        fake_seed_pkg = types.ModuleType("seed")
+        fake_run_seed = types.ModuleType("seed.run_seed")
+        fake_run_seed._connect = lambda: None
+        monkeypatch.setitem(sys.modules, "seed", fake_seed_pkg)
+        monkeypatch.setitem(sys.modules, "seed.run_seed", fake_run_seed)
+
+    path = Path(__file__).resolve().parent.parent / "seed" / "purge_expired_auth.py"
+    spec = importlib.util.spec_from_file_location("_test_purge_auth", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    class _FakeCur:
+        def __init__(self, existing: dict[str, int]):
+            self.existing = existing
+            self.executed: list[str] = []
+            self.rowcount = 0
+            self._last_table = None
+
+        def execute(self, sql, params=None):
+            self.executed.append(sql)
+            if "to_regclass" in sql and params:
+                tbl = params[0].split(".")[-1]
+                self._last_table = tbl
+            elif sql.startswith("DELETE FROM "):
+                tbl = sql.split()[2]
+                self.rowcount = self.existing.get(tbl, 0)
+
+        def fetchone(self):
+            return (self._last_table in self.existing,)
+
+    cur = _FakeCur({"magic_link_tokens": 4, "user_sessions": 2})
+    res = mod.purge_expired_auth_rows(cur)
+    assert res == {"magic_link_tokens": 4, "user_sessions": 2}
+    assert any("DELETE FROM magic_link_tokens WHERE expires_at < now()" in s for s in cur.executed)
+    assert any("DELETE FROM user_sessions WHERE expires_at < now()" in s for s in cur.executed)
+
+    # Safe no-op when tables do not exist yet
+    empty_cur = _FakeCur({})
+    assert mod.purge_expired_auth_rows(empty_cur) == {"magic_link_tokens": 0, "user_sessions": 0}
