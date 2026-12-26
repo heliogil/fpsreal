@@ -1,61 +1,38 @@
 import type { Metadata } from 'next'
-import AirflowPlayground from '@/components/AirflowPlayground'
+import AirflowCaptureStudio from '@/components/AirflowCaptureStudio'
 
 export const metadata: Metadata = {
-  title: 'Estúdio de Captura 9:16 — Airflow | Rei do FPS',
+  title: 'Estúdio de Captura 3D (PNG HD e Vídeo 60 FPS) — Airflow | Rei do FPS',
   robots: { index: false, follow: false },
 }
 
 /**
- * Rota interna limpa em formato 9:16 (1080×1920 proporcional) para gravar
- * YouTube Shorts / Reels / TikTok no padrão Product-Led Content de alto contraste.
+ * Estúdio interno para exportar PNGs HD (escuro ou transparente) e vídeos 60 FPS
+ * direto do motor 3D CAD 1:100 mm + Navier-Stokes 2D para capas, OG, media-kit e Shorts.
  *
  * Exemplo de uso:
- *   /captura/airflow?metric=-9%C2%B0C&headline=na+GPU+com+intake+baixo&preset=gpu-focus
+ *   /captura/airflow?case=deepcool-ch170-plus&gpu=rx-9060-xt-3f&format=og-home
  */
 export default async function CapturaAirflowPage(props: {
-  searchParams: Promise<{ metric?: string; headline?: string; cta?: string; preset?: string }>
+  searchParams: Promise<{
+    metric?: string
+    headline?: string
+    cta?: string
+    case?: string
+    gpu?: string
+    format?: string
+  }>
 }) {
   const sp = await props.searchParams
-  const metric = sp.metric || '-9 °C'
-  const headline = sp.headline || 'na GPU só mudando a altura do intake'
-  const cta = sp.cta || 'Teste seu gabinete grátis em reidofps.com.br/airflow'
-  const preset = sp.preset || 'gpu-focus'
 
   return (
-    <main
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: '#050608' }}
-    >
-      <div
-        className="w-full max-w-[440px] rounded-2xl border overflow-hidden p-6 space-y-5"
-        style={{
-          background: '#0a0b0e',
-          borderColor: '#1f232b',
-          aspectRatio: '9 / 16',
-        }}
-      >
-        <div className="space-y-1 pt-2">
-          <div
-            className="font-mono font-extrabold leading-none tracking-tight"
-            style={{ fontSize: 'clamp(52px, 14vw, 72px)', color: '#4ade80' }}
-          >
-            {metric}
-          </div>
-          <p className="text-xl font-bold leading-snug text-white">
-            {headline}
-          </p>
-        </div>
-
-        <AirflowPlayground compact initialPreset={preset} />
-
-        <div className="pt-2 text-center space-y-1">
-          <div className="text-sm font-semibold text-neutral-200">{cta}</div>
-          <div className="text-[11px] font-mono" style={{ color: '#60a5fa' }}>
-            reidofps.com.br/airflow
-          </div>
-        </div>
-      </div>
-    </main>
+    <AirflowCaptureStudio
+      initialMetric={sp.metric || '-9 °C'}
+      initialHeadline={sp.headline || 'na GPU só ajustando o fluxo de ar'}
+      initialCta={sp.cta || 'reidofps.com.br/airflow'}
+      initialCaseId={sp.case || 'deepcool-ch170-plus'}
+      initialGpuId={sp.gpu || 'rx-9060-xt-3f'}
+      initialFormat={sp.format || 'og-home'}
+    />
   )
 }

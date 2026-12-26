@@ -1,10 +1,16 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { CaseLayout, CaseProfile, CoolerMode, FanRole, FanSlotConfig, FanSlotId, GpuExhaustMode, GpuFanCount, GpuProfile } from '@/lib/fan-profiles'
 import { CASE_X0, CASE_X1, CASE_Y0, CASE_Y1, type FlowFieldResult } from '@/lib/airflow-webgpu'
+
+export interface AirflowCaptureHandle {
+  exportPng: (targetWidth: number, targetHeight: number, transparent: boolean) => string | null
+  getCanvas: () => HTMLCanvasElement | null
+  setCameraView: (view: '3d' | 'side' | 'hero' | 'iso') => void
+}
 
 interface AirflowScene3DProps {
   slots: FanSlotConfig[]
@@ -17,6 +23,16 @@ interface AirflowScene3DProps {
   field: FlowFieldResult | null
   solving: boolean
   compact?: boolean
+  /** Modo vitrine para a capa da Home: sem barras, rotação suave e scroll livre */
+  heroMode?: boolean
+  /** Rotação suave automática em órbita */
+  autoRotate?: boolean
+  /** Fundo transparente (alpha) para sobreposição ou export PNG recortado */
+  transparentBg?: boolean
+  /** Preenche 100% da altura/largura do container pai (ideal para formatos 16:9, 9:16, 1:1) */
+  fillContainer?: boolean
+  /** Handle imperativo para exportação PNG HD e gravação de vídeo 60 FPS */
+  captureRef?: MutableRefObject<AirflowCaptureHandle | null>
   onCycleSlot?: (id: FanSlotId, next: FanRole) => void
 }
 
@@ -111,6 +127,11 @@ export default function AirflowScene3D({
   field,
   solving,
   compact = false,
+  heroMode = false,
+  autoRotate = false,
+  transparentBg = false,
+  fillContainer = false,
+  captureRef,
   onCycleSlot,
 }: AirflowScene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -122,6 +143,12 @@ export default function AirflowScene3D({
 
   const pausedRef = useRef(paused)
   pausedRef.current = paused
+
+  const autoRotateRef = useRef(autoRotate || heroMode)
+  autoRotateRef.current = autoRotate || heroMode
+
+  const transparentBgRef = useRef(transparentBg)
+  transparentBgRef.current = transparentBg
 
   const slotsRef = useRef(slots)
   slotsRef.current = slots
@@ -139,6 +166,7 @@ export default function AirflowScene3D({
 
   const sceneRef = useRef<{
     scene: THREE.Scene
+    renderer: THREE.WebGLRenderer
     camera: THREE.PerspectiveCamera
     controls: OrbitControls
     fans: Map<FanSlotId, FanVisual>
@@ -186,16 +214,22 @@ export default function AirflowScene3D({
     meshTex.repeat.set(14, 18)
 
     const width = el.clientWidth || 680
-    const height = compact ? 320 : 460
+    const height = fillContainer ? el.clientHeight || 420 : compact ? 320 : 460
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#0a0c10')
+    scene.background = transparentBgRef.current ? null : new THREE.Color('#0a0c10')
 
     const maxDim = Math.max(D, H)
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 60)
-    camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * 1.72)
+    camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * (heroMode ? 1.62 : 1.72))
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    })
+    renderer.setClearColor(0x000000, transparentBgRef.current ? 0 : 1)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(width, height)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -207,10 +241,22 @@ export default function AirflowScene3D({
     controls.target.set(0, H * 0.49, 0)
     controls.enableDamping = true
     controls.dampingFactor = 0.07
-    controls.minDistance = maxDim * 0.9
-    controls.maxDistance = maxDim * 3.0
+    controls.enablePan = !heroMode
+    controls.enableZoom = !heroMode
+    controls.autoRotate = autoRotateRef.current
+    controls.autoRotateSpeed = heroMode ? 1.05 : 1.35
+    controls.minDistance = maxDim * 0.85
+    controls.maxDistance = maxDim * 3.2
     controls.maxPolarAngle = Math.PI * 0.62
     controls.update()
+
+    // Na capa, pausa a rotação automática no momento em que o usuário arrasta para inspecionar
+    const onControlStart = () => {
+      if (heroMode) {
+        controls.autoRotate = false
+      }
+    }
+    controls.addEventListener('start', onControlStart)
 
     // Iluminação de estúdio
     scene.add(new THREE.HemisphereLight('#b8d8ff', '#16181f', 0.9))
@@ -588,6 +634,7 @@ export default function AirflowScene3D({
 
     sceneRef.current = {
       scene,
+      renderer,
       camera,
       controls,
       fans: fansMap,
@@ -641,12 +688,14 @@ export default function AirflowScene3D({
 
     const onResize = () => {
       const nw = el.clientWidth || 680
-      const nh = compact ? 320 : 460
+      const nh = fillContainer ? el.clientHeight || 420 : compact ? 320 : 460
       camera.aspect = nw / nh
       camera.updateProjectionMatrix()
       renderer.setSize(nw, nh)
     }
     window.addEventListener('resize', onResize)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null
+    ro?.observe(el)
 
     // Loop de animação
     const dummy = new THREE.Object3D()
@@ -703,6 +752,8 @@ export default function AirflowScene3D({
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', onResize)
+      ro?.disconnect()
+      controls.removeEventListener('start', onControlStart)
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('pointerup', onPointerUp)
       renderer.domElement.removeEventListener('pointermove', onPointerMove)
@@ -712,7 +763,7 @@ export default function AirflowScene3D({
       renderer.dispose()
       sceneRef.current = null
     }
-  }, [compact, caseLayout, coolerMode, D, H, W, gpuFanCount, gpuExhaustMode, gpuProfile, caseProfile.blockedSlots])
+  }, [compact, heroMode, fillContainer, caseLayout, coolerMode, D, H, W, gpuFanCount, gpuExhaustMode, gpuProfile, caseProfile.blockedSlots])
 
   // 2. Reconstrói o Cooler 3D em MILÍMETROS REAIS (Torre Air 125×155×95 mm vs AIO 240: bomba 72×72×52 mm + mangueiras Ø12 mm + rad 275×27×120 mm)
   useEffect(() => {
@@ -1017,16 +1068,103 @@ export default function AirflowScene3D({
   useEffect(() => {
     const st = sceneRef.current
     if (!st) return
+    st.controls.autoRotate = autoRotate || heroMode
+  }, [autoRotate, heroMode])
+
+  useEffect(() => {
+    const st = sceneRef.current
+    if (!st) return
+    st.scene.background = transparentBg ? null : new THREE.Color('#0a0c10')
+    st.renderer.setClearColor(0x000000, transparentBg ? 0 : 1)
+    st.renderer.render(st.scene, st.camera)
+  }, [transparentBg])
+
+  // Expõe handle imperativo para o Estúdio de Captura (/captura/airflow)
+  useEffect(() => {
+    if (!captureRef) return
+    captureRef.current = {
+      exportPng: (targetWidth: number, targetHeight: number, transparent: boolean) => {
+        const st = sceneRef.current
+        if (!st) return null
+        const prevSize = new THREE.Vector2()
+        st.renderer.getSize(prevSize)
+        const prevPR = st.renderer.getPixelRatio()
+        const prevAspect = st.camera.aspect
+        const prevBg = st.scene.background
+
+        try {
+          st.scene.background = transparent ? null : new THREE.Color('#0a0c10')
+          st.renderer.setClearColor(0x000000, transparent ? 0 : 1)
+          st.renderer.setPixelRatio(1)
+          st.renderer.setSize(targetWidth, targetHeight, false)
+          st.camera.aspect = targetWidth / targetHeight
+          st.camera.updateProjectionMatrix()
+          st.renderer.render(st.scene, st.camera)
+          return st.renderer.domElement.toDataURL('image/png')
+        } finally {
+          st.scene.background = prevBg
+          st.renderer.setClearColor(0x000000, prevBg ? 1 : 0)
+          st.renderer.setPixelRatio(prevPR)
+          st.renderer.setSize(prevSize.x, prevSize.y, false)
+          st.camera.aspect = prevAspect
+          st.camera.updateProjectionMatrix()
+          st.renderer.render(st.scene, st.camera)
+        }
+      },
+      getCanvas: () => sceneRef.current?.renderer.domElement ?? null,
+      setCameraView: (view) => {
+        const st = sceneRef.current
+        if (!st) return
+        const maxDim = Math.max(D, H)
+        if (view === '3d') {
+          st.camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * 1.72)
+          st.controls.target.set(0, H * 0.49, 0)
+        } else if (view === 'side') {
+          st.camera.position.set(0, H * 0.5, maxDim * 1.78)
+          st.controls.target.set(0, H * 0.5, 0)
+        } else if (view === 'hero') {
+          st.camera.position.set(-D * 0.42, H * 0.58, maxDim * 1.56)
+          st.controls.target.set(0, H * 0.48, 0)
+        } else {
+          st.camera.position.set(D * 0.92, H * 0.88, maxDim * 1.48)
+          st.controls.target.set(0, H * 0.46, 0)
+        }
+        st.controls.update()
+      },
+    }
+    return () => {
+      captureRef.current = null
+    }
+  }, [captureRef, D, H])
+
+  useEffect(() => {
+    const st = sceneRef.current
+    if (!st) return
     const maxDim = Math.max(D, H)
     if (camPreset === '3d') {
-      st.camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * 1.72)
+      st.camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * (heroMode ? 1.62 : 1.72))
       st.controls.target.set(0, H * 0.49, 0)
     } else {
       st.camera.position.set(0, H * 0.5, maxDim * 1.78)
       st.controls.target.set(0, H * 0.5, 0)
     }
     st.controls.update()
-  }, [camPreset, D, H])
+  }, [camPreset, D, H, heroMode])
+
+  if (heroMode) {
+    return (
+      <div
+        className="relative w-full h-full overflow-hidden rounded-2xl"
+        style={{ background: transparentBg ? 'transparent' : '#0a0c10' }}
+      >
+        <div
+          ref={containerRef}
+          className="w-full h-full select-none"
+          style={{ minHeight: fillContainer ? '100%' : 360 }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="relative overflow-hidden rounded-xl border" style={{ borderColor: 'var(--border, #2b2d33)', background: '#0a0c10' }}>
