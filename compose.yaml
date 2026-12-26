@@ -80,6 +80,9 @@ services:
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       # analytics próprio (Umami): necessário em runtime para rotas SSR dinâmicas (/, /build/*, /melhor-pc-gamer*)
       UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      # Frente 2 — Vertical de Jogos Steam BR (controlada via .env na VPS)
+      GAMES_VERTICAL_ENABLED: ${GAMES_VERTICAL_ENABLED:-false}
+      GAMES_INDEXING_ENABLED: ${GAMES_INDEXING_ENABLED:-false}
       # Frente 3 — Contas, Build Salva e Alertas (desligada até aprovação das Frentes 1 e 2)
       ACCOUNTS_ENABLED: ${ACCOUNTS_ENABLED:-false}
     networks:
