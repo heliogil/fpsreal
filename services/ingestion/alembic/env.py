@@ -28,6 +28,7 @@ sys.path.insert(
 
 from database import Base  # noqa: E402
 from models import ALL_MODELS  # noqa: E402,F401
+from games_models import GAMES_MODELS  # noqa: E402,F401
 
 # Build a Config from the alembic.ini next to this file. We do this
 # explicitly so we have a Config instance regardless of whether
