@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "Rei do FPS",
+  "extensions": {
+    "motion": {
+      "easeOut": "cubic-bezier(.22, 1, .36, 1)",
+      "buttonSpring": "cubic-bezier(.23, 1, .32, 1)",
+      "revealDuration": "560ms"
+    },
+    "breakpoints": {
+      "sm": "540px",
+      "md": "860px",
+      "lg": "960px",
+      "max": "1380px"
+    },
+    "shadows": {
+      "overlay": "0 20px 52px rgba(0, 0, 0, 0.46)",
+      "sticky": "0 8px 22px rgba(0, 0, 0, 0.32)"
+    }
+  }
+}

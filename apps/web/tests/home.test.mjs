@@ -4,10 +4,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  HERO_MOAT_PILLARS,
   PRIMARY_TOOL_CARDS,
   SPECIALIZED_TOOL_CARDS,
   TRUST_CARDS,
   getFlaggedHomeModules,
+  getNavGroups,
   getNavItems,
   resolveBuildPriceMeta,
 } from '../src/lib/home-config.ts'
@@ -105,4 +107,31 @@ test('home preserves HeroGabinete animation, JSON-LD, Umami events, and no raw F
   assert.ok(src.includes('MONITOR_PROFILE_LIST'), 'Monitor profiles must be rendered on home')
   assert.ok(src.includes('isGamesVerticalEnabled()'), 'Games vertical must be gated by GAMES_VERTICAL_ENABLED')
   assert.ok(src.includes('isAccountsEnabled()'), 'Accounts entry must be gated by ACCOUNTS_ENABLED')
+})
+
+test('grouped navigation organizes tasks cleanly and respects feature flags', () => {
+  const baseGroups = getNavGroups({ gamesEnabled: false, accountsEnabled: false })
+  assert.equal(baseGroups.length, 3)
+  const baseHrefs = baseGroups.flatMap((g) => g.items.map((i) => i.href))
+  for (const required of ['/#challengers', '/melhor-pc-gamer', '/montar', '/upgrade', '/pecas', '/monitor', '/fonte', '/airflow', '/vs']) {
+    assert.ok(baseHrefs.includes(required), `grouped nav missing ${required}`)
+  }
+  assert.ok(!baseHrefs.includes('/jogos'))
+  assert.ok(!baseHrefs.includes('/conta'))
+
+  const fullGroups = getNavGroups({ gamesEnabled: true, accountsEnabled: true })
+  assert.equal(fullGroups.length, 5)
+  assert.equal(fullGroups.find((g) => g.id === 'jogos')?.badge, 'Steam BR')
+  assert.equal(HERO_MOAT_PILLARS.length, 4)
+  for (const card of [...PRIMARY_TOOL_CARDS, ...SPECIALIZED_TOOL_CARDS]) {
+    assert.ok(card.visualKey, `Bento card ${card.href} must define a visualKey demo`)
+  }
+})
+
+test('HeroGabinete exposes interactive presets, camera/noise controls, and live telemetry HUD', () => {
+  const heroSrc = fs.readFileSync(path.join(WEB_ROOT, 'src/components/home/HeroGabinete.tsx'), 'utf8')
+  assert.ok(heroSrc.includes('hero-3d-preset-'), 'HeroGabinete must expose live scenario presets')
+  assert.ok(heroSrc.includes('hero-3d-camera'), 'HeroGabinete must expose camera view toggle')
+  assert.ok(heroSrc.includes('hero-3d-noise'), 'HeroGabinete must expose acoustic dBA wave toggle')
+  assert.ok(heroSrc.includes('evaluateAirflowConfig'), 'HeroGabinete must compute live telemetry summary')
 })

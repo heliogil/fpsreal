@@ -7,6 +7,7 @@ import {
   getLiveProduct,
 } from '@/lib/live-server'
 import HeroGabinete from '@/components/home/HeroGabinete'
+import HomeMonitorMatcher from '@/components/home/HomeMonitorMatcher'
 import { budgetSlug, fmtBudget, getBudgetPicks, groupPicks } from '@/lib/melhor'
 import { getMockRepository } from '@/lib/repositories'
 import type { CuratedBuild } from '@/lib/repositories/types'
@@ -24,20 +25,20 @@ import {
   getFlaggedHomeModules,
   resolveBuildPriceMeta,
   type BuildPriceMeta,
-  type HomeCardItem,
-  type HomeFlaggedModules,
   type OfferLike,
 } from '@/lib/home-config'
 
-export const revalidate = 300  // ISR: regenera a landing a cada 5 minutos
+export const revalidate = 300
 
 export const metadata: Metadata = {
   title: 'Rei do FPS — O PC com mais FPS pelo seu dinheiro',
-  description: 'Diga o orçamento: montamos a build, conferimos se cabe, calculamos o fluxo de ar e mostramos o FPS em 3D, com a margem de erro de cada número. Recalculado todo dia.',
+  description:
+    'Diga o orçamento: montamos a build, conferimos se cabe em CAD 1:100 mm, simulamos o fluxo de ar em 3D e mostramos o FPS por resolução com a margem de erro de cada número. Recalculado todo dia.',
   alternates: { canonical: 'https://reidofps.com.br' },
   openGraph: {
     title: 'Rei do FPS — Melhor build gamer para o seu orçamento',
-    description: 'Compare builds gamer por custo/FPS para o mercado brasileiro. Estimativas de FPS com fonte pública e banda de confiança.',
+    description:
+      'Compare builds gamer por custo/FPS para o mercado brasileiro. Estimativas de FPS com fonte pública e banda de confiança.',
     url: 'https://reidofps.com.br',
     siteName: 'Rei do FPS',
     locale: 'pt_BR',
@@ -67,74 +68,11 @@ const fmtR = (n: number) => 'R$\u00A0' + Math.round(n).toLocaleString('pt-BR')
 const fmtCpf = (n: number) =>
   'R$\u00A0' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-function FreshnessPill({ meta }: { meta: BuildPriceMeta }) {
+function FreshnessLabel({ meta }: { meta: BuildPriceMeta }) {
   return (
-    <span className={`mono ${meta.isSample ? 'home-pill-sample' : 'home-pill-fresh'}`}>
+    <span className={meta.isSample ? 'home-pill-sample' : 'home-pill-fresh'}>
       {meta.storeLabel ? `${meta.storeLabel} · ${meta.freshnessLabel}` : meta.freshnessLabel}
     </span>
-  )
-}
-
-function HomeFeatureCard({ card, prominent = false }: { card: HomeCardItem; prominent?: boolean }) {
-  return (
-    <Link
-      href={card.href}
-      className={`hovcard home-panel-card ${prominent ? 'home-panel-card-accent' : ''}`}
-      data-umami-event={card.umamiEvent}
-    >
-      <span
-        className="mono"
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: prominent ? '.06em' : '.05em',
-          textTransform: 'uppercase',
-          color: prominent ? 'var(--accent-2)' : 'var(--dim2)',
-        }}
-      >
-        {card.eyebrow}
-      </span>
-      <h3 className="disp" style={{ fontSize: prominent ? 20 : 17, margin: 0, color: 'var(--strong)' }}>
-        {card.title}
-      </h3>
-      <p style={{ fontSize: prominent ? 14 : 13.5, lineHeight: 1.55, color: 'var(--dim)', margin: 0 }}>
-        {card.description}
-      </p>
-      <span className="home-card-cta">{card.cta} →</span>
-    </Link>
-  )
-}
-
-type FlaggedBoxData = NonNullable<HomeFlaggedModules['games']> | NonNullable<HomeFlaggedModules['accounts']>
-
-function FlaggedModuleBox({ mod }: { mod: FlaggedBoxData }) {
-  return (
-    <div className="home-flagged-box">
-      <div className="home-eyebrow">{mod.eyebrow}</div>
-      <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(21px,2.9vw,28px)', margin: '0 0 8px', color: 'var(--strong)' }}>
-        {mod.title}
-      </h2>
-      <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 680, margin: '0 0 18px' }}>
-        {mod.description}
-      </p>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {mod.links.map((lnk, idx) => (
-          <Link
-            key={lnk.href}
-            href={lnk.href}
-            className="btn"
-            data-umami-event={lnk.umamiEvent}
-            style={
-              idx === 0
-                ? { background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 600, fontSize: 14, padding: '11px 18px', borderRadius: 8 }
-                : { border: '1px solid var(--line)', background: 'var(--bg-1)', color: 'var(--text)', fontWeight: 500, fontSize: 13.5, padding: '10px 16px', borderRadius: 8 }
-            }
-          >
-            {lnk.label} →
-          </Link>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -146,14 +84,13 @@ export default async function HomePage() {
   })
 
   const builds = (await getLiveBuilds()) ?? (await getMockRepository().builds.getAll())
-  // Exclui faixas sem preço/FPS real (ex.: R$ 0 / R$ 0,00/FPS) até terem oferta válida
   const validBuilds = builds
     .filter((b) => !b.is_rei_absoluto && b.total_price_brl > 0 && b.avg_fps > 0 && b.rs_per_fps > 0)
     .sort((a, b) => a.total_price_brl - b.total_price_brl)
 
-  // Herói = o melhor custo/FPS de hoje (o Rei de referência do site)
   const hero = [...validBuilds].sort((a, b) => a.rs_per_fps - b.rs_per_fps)[0] ?? validBuilds[0]
   const bestSlug = hero?.slug
+  const maxArenaFps = Math.max(1, ...validBuilds.map((b) => b.avg_fps))
   const comps = (b: CuratedBuild) => b.components as unknown as Record<string, number>
 
   const [interior, buildMetaEntries, picks] = await Promise.all([
@@ -181,16 +118,13 @@ export default async function HomePage() {
     { cpu: string; gpu: string; priceMeta: BuildPriceMeta }
   >
   const groups = groupPicks(picks)
-  // atalhos de orçamento: só os que têm página (a canónica do grupo)
   const quick = [5000, 7000, 11000, 20000]
     .map((v) => ({ v, g: groups.find((g) => v >= g.from && v <= g.to) }))
     .filter((x): x is { v: number; g: (typeof groups)[number] } => !!x.g)
   const heroMeta = hero ? buildMeta[hero.slug] : null
 
-  const chip: React.CSSProperties = {
-    display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 600, padding: '9px 14px', borderRadius: 99,
-    border: '1px solid var(--line)', background: 'color-mix(in srgb, var(--card) 80%, transparent)', color: 'var(--text)',
-  }
+  const [builderCard, upgradeCard, catalogCard] = PRIMARY_TOOL_CARDS
+  const directoryTools = [catalogCard, ...SPECIALIZED_TOOL_CARDS]
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -227,151 +161,266 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* ============ HERÓI: o gabinete do Rei (túnel de vento 3D) é o protagonista ============ */}
-      <section className="hero-grid home-hero" style={{ position: 'relative', overflow: 'hidden', alignItems: 'center' }}>
-        <div style={{ position: 'relative', minWidth: 0, zIndex: 1 }}>
-          {hero && heroMeta?.gpu && (
-            <Link href={`/build/${hero.slug}`} className="rv" style={{
-              display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 13, color: 'var(--dim)', marginBottom: 20,
-              border: '1px solid var(--accent-dim)', borderRadius: 99, padding: '5px 12px', background: 'var(--accent-soft)',
-            }}>
-              <span style={{ color: 'var(--accent)' }}>♛</span> Rei do custo/FPS hoje: <strong style={{ color: 'var(--text)' }}>{heroMeta.gpu}</strong>
-            </Link>
-          )}
-          <h1 className="disp rv" style={{ fontWeight: 700, fontSize: 'clamp(36px,5.6vw,60px)', lineHeight: 1.04, letterSpacing: '-1px', margin: 0, color: 'var(--strong)', animationDelay: '.08s' }}>
+      {/* ============ ABERTURA: Tese limpa à esquerda · Espécime 3D acoplado à direita ============ */}
+      <section className="opening-stage">
+        <div style={{ minWidth: 0 }}>
+          <h1
+            className="disp rv"
+            style={{
+              fontWeight: 800,
+              fontSize: 'clamp(38px, 5.2vw, 62px)',
+              lineHeight: 1.01,
+              margin: 0,
+              color: 'var(--strong)',
+            }}
+          >
             O PC com mais FPS pelo seu dinheiro.
           </h1>
-          <p className="rv" style={{ fontSize: 'clamp(15px,2vw,17.5px)', lineHeight: 1.6, color: 'var(--dim)', maxWidth: 530, margin: '20px 0 26px', animationDelay: '.14s' }}>
-            Informe quanto quer gastar: montamos a build, conferimos se cada peça cabe no gabinete, simulamos o fluxo
-            de ar em 3D e mostramos o FPS estimado por resolução com a margem de erro de cada número.
+
+          <p
+            className="rv"
+            style={{
+              fontSize: 'clamp(16px, 1.45vw, 18.5px)',
+              lineHeight: 1.55,
+              color: 'var(--dim)',
+              maxWidth: '46ch',
+              margin: '20px 0 28px',
+              animationDelay: '.06s',
+            }}
+          >
+            Calculamos o R$ por FPS todo dia, conferimos se cada peça cabe em escala CAD 1:100 mm, simulamos o fluxo de ar em 3D e mostramos a margem de erro de cada número.
           </p>
 
+          <div
+            className="rv"
+            style={{
+              display: 'flex',
+              gap: 12,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              marginBottom: 28,
+              animationDelay: '.12s',
+            }}
+          >
+            <Link id="hero-primary-cta" className="ts-cta-btn" href="/wizard">
+              Escolher pelos meus jogos
+            </Link>
+            <Link className="ts-secondary-btn" href="/montar" data-umami-event="home-hero-montar">
+              Montar peça por peça
+            </Link>
+            <Link
+              href="/upgrade"
+              data-umami-event="home-hero-upgrade"
+              style={{
+                fontSize: 15,
+                fontWeight: 600,
+                color: 'var(--dim)',
+                padding: '8px 6px',
+              }}
+            >
+              Fazer upgrade
+            </Link>
+          </div>
+
           {quick.length > 0 && (
-            <div className="rv" style={{ animationDelay: '.2s' }}>
-              <div style={{ fontSize: 13, color: 'var(--dim2)', marginBottom: 10 }}>Quanto quer gastar?</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
+            <div className="rv" style={{ marginBottom: 22, animationDelay: '.18s' }}>
+              <div style={{ fontSize: 14, color: 'var(--dim)', marginBottom: 8 }}>
+                Ou vá direto pelo teto de orçamento:
+              </div>
+              <div className="budget-ruler">
                 {quick.map(({ v, g }) => (
-                  <Link key={v} href={`/melhor-pc-gamer/${budgetSlug(g.from)}`} className="hovcard" style={chip}
-                    data-umami-event="home-orcamento">até R$ {v / 1000} mil</Link>
+                  <Link
+                    key={v}
+                    href={`/melhor-pc-gamer/${budgetSlug(g.from)}`}
+                    className="budget-ruler-step"
+                    data-umami-event="home-orcamento"
+                  >
+                    até R$ {v / 1000} mil
+                  </Link>
                 ))}
-                <Link href="/wizard" style={{ ...chip, color: 'var(--accent-2)', borderStyle: 'dashed' }}>outro valor →</Link>
+                <Link href="/melhor-pc-gamer" className="budget-ruler-step">
+                  todas as faixas
+                </Link>
               </div>
             </div>
           )}
 
-          <div className="rv" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', animationDelay: '.26s' }}>
-            <Link className="btn" href="/wizard" style={{ background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 600, fontSize: 15, padding: '13px 22px', borderRadius: 8, boxShadow: 'var(--shadow-sm)' }}>
-              Montar com os meus jogos →
-            </Link>
-            <Link className="btn" href="/montar" data-umami-event="home-hero-montar" style={{ border: '1px solid var(--accent-dim)', background: 'var(--accent-soft)', color: 'var(--strong)', fontWeight: 600, fontSize: 14, padding: '12px 18px', borderRadius: 8 }}>
-              Montar peça por peça
-            </Link>
-            <Link className="btn" href="/como-medimos" style={{ border: '1px solid var(--line)', background: 'transparent', color: 'var(--text)', fontSize: 14, padding: '12px 18px', borderRadius: 8 }}>
-              Como medimos
-            </Link>
-          </div>
-          <div className="rv proof-strip mono" style={{ marginTop: 22, animationDelay: '.32s', maxWidth: 580 }}>
-            <span>✓ Fonte: Tom&apos;s Hardware (anchor+scale)</span>
+          <p className="rv proof-strip" style={{ margin: 0, animationDelay: '.24s' }}>
+            <span>Fonte pública: Tom&apos;s Hardware (anchor+scale)</span>
             <span>· margem ±15–20%</span>
-            <span>· ranking recalculado todo dia</span>
-          </div>
+            <span>· comissão nunca altera o ranking</span>
+          </p>
         </div>
 
-        {/* direita — o gabinete do Rei (túnel de vento 3D) + ficha do Rei logo abaixo */}
+        {/* Direita: Gabinete 3D + Barra integrada da Build do Rei (uma peça contínua, sem dois cards soltos) */}
         {hero && (
-          <div className="hero-panel home-visual" style={{ position: 'relative', minWidth: 0 }}>
-            <div aria-hidden className="home-glow" />
-            {interior
-              ? <HeroGabinete components={comps(hero)} interior={interior} />
-              : <div style={{ aspectRatio: '1 / 0.82' }} />}
-            <Link href={`/build/${hero.slug}`} className="home-card hovcard" data-umami-event="home-rei-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-2)', letterSpacing: '.03em' }}>
-                  ♛ O REI · {(TIER_LABEL[hero.tier] ?? hero.tier).toUpperCase()}
-                </span>
-                {heroMeta && <FreshnessPill meta={heroMeta.priceMeta} />}
+          <div style={{ minWidth: 0 }}>
+            {interior ? (
+              <HeroGabinete components={comps(hero)} interior={interior} />
+            ) : (
+              <div style={{ aspectRatio: '16 / 10.5', background: 'var(--bg-1)', border: '1px solid var(--line)', borderRadius: '12px 12px 0 0' }} />
+            )}
+
+            <Link
+              href={`/build/${hero.slug}`}
+              data-umami-event="home-rei-card"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px 20px',
+                padding: '16px 18px',
+                background: 'var(--bg-1)',
+                border: '1px solid var(--line)',
+                borderTop: 'none',
+                borderRadius: '0 0 12px 12px',
+                color: 'var(--text)',
+                textDecoration: 'none',
+                transition: 'background-color .18s ease',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+                  <span style={{ fontWeight: 700, color: 'var(--accent-2)' }}>
+                    ♛ Rei do custo/FPS hoje · {TIER_LABEL[hero.tier] ?? hero.tier}
+                  </span>
+                  {heroMeta && <FreshnessLabel meta={heroMeta.priceMeta} />}
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 16.5, color: 'var(--strong)', marginTop: 3 }}>
+                  {heroMeta?.cpu ? `${heroMeta.cpu} + ${heroMeta.gpu}` : hero.title}
+                </div>
               </div>
-              <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)', margin: '8px 0 10px' }}>
-                {heroMeta?.cpu ? `${heroMeta.cpu} + ${heroMeta.gpu}` : hero.title}
-              </div>
-              <div className="mono" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, color: 'var(--accent)' }}>
-                {fmtCpf(hero.rs_per_fps)}<span style={{ fontSize: 13, color: 'var(--dim)' }}> /FPS · 1080p</span>
-              </div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginTop: 10, fontSize: 13, color: 'var(--dim)', flexWrap: 'wrap' }}>
-                <span className="mono" style={{ color: 'var(--text)', fontWeight: 600 }}>{fmtR(hero.total_price_brl)}</span>
-                <span>·</span>
-                <span><span className="mono" style={{ color: 'var(--text)' }}>{Math.round(hero.avg_fps)}</span> FPS médios · 1080p</span>
-                <span style={{ flex: 1 }} />
-                <span style={{ color: 'var(--accent-2)', fontWeight: 600 }}>ver build →</span>
+
+              <div style={{ textAlign: 'right' }}>
+                <div className="mono" style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.1, color: 'var(--accent)' }}>
+                  {fmtCpf(hero.rs_per_fps)}
+                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--dim)' }}>/FPS · 1080p</span>
+                </div>
+                <div style={{ fontSize: 13.5, color: 'var(--dim)', marginTop: 2 }}>
+                  <span className="mono" style={{ color: 'var(--strong)', fontWeight: 600 }}>{fmtR(hero.total_price_brl)}</span>
+                  {' · '}
+                  <span className="mono" style={{ color: 'var(--text)' }}>{Math.round(hero.avg_fps)}</span> FPS médios (1080p)
+                </div>
               </div>
             </Link>
           </div>
         )}
       </section>
 
-      {/* ============ 01 · O REI DE CADA FAIXA + POR ORÇAMENTO (o coração) ============ */}
+      {/* ============ ARENA CUSTO/FPS: TABELA COMPARATIVA ABERTA EM BASE COMPARTILHADA ============ */}
       {(validBuilds.length > 0 || groups.length > 0) && (
-        <section id="challengers" className="home-section">
+        <section
+          id="challengers"
+          className="monograph-wrap"
+          style={{
+            paddingTop: 'clamp(36px, 5vw, 64px)',
+            paddingBottom: 'clamp(48px, 6vw, 80px)',
+            scrollMarginTop: 80,
+          }}
+        >
           {validBuilds.length > 0 && (
             <>
-              <div className="home-section-head">
+              <div
+                data-reveal
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-end',
+                  flexWrap: 'wrap',
+                  gap: 16,
+                  marginBottom: 24,
+                }}
+              >
                 <div>
-                  <div className="home-eyebrow">01 · Builds por faixa</div>
-                  <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(24px,3.2vw,32px)', margin: 0, color: 'var(--strong)' }}>
-                    O Rei de cada faixa
+                  <h2
+                    className="disp"
+                    style={{
+                      fontWeight: 700,
+                      fontSize: 'clamp(26px, 3.3vw, 38px)',
+                      lineHeight: 1.08,
+                      margin: 0,
+                      color: 'var(--strong)',
+                    }}
+                  >
+                    O Rei de cada faixa hoje
                   </h2>
-                  <p className="home-subtitle">
-                    A combinação compatível que entrega mais FPS por real em cada patamar de investimento, medida em 1080p.
+                  <p style={{ fontSize: 16, color: 'var(--dim)', margin: '8px 0 0', maxWidth: '56ch' }}>
+                    As quatro faixas medidas na mesma régua de 1080p. O líder em R$ por FPS leva a coroa; desafiantes só assumem com vantagem mínima de 5%.
                   </p>
                 </div>
-                <Link href="/melhor-pc-gamer" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--accent-2)' }}>
-                  comparar todas as faixas →
+                <Link href="/melhor-pc-gamer" className="ts-secondary-btn">
+                  Comparar todas as faixas
                 </Link>
               </div>
 
-              <div className="stag" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(225px,1fr))', gap: 16 }}>
+              <div className="arena-ledger" data-stagger>
                 {validBuilds.map((b) => {
                   const best = b.slug === bestSlug
                   const meta = buildMeta[b.slug]
+                  const fpsPct = Math.max(14, Math.round((b.avg_fps / maxArenaFps) * 100))
                   return (
                     <Link
                       key={b.slug}
                       href={`/build/${b.slug}`}
-                      className={`hovcard rv home-panel-card ${best ? 'home-panel-card-accent' : ''}`}
+                      className={`arena-row ${best ? 'arena-row-crowned' : ''}`}
                     >
-                      {best && (
-                        <div style={{ position: 'absolute', top: -10, left: 18, background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99 }}>
-                          ♛ melhor custo/FPS
+                      {/* Coluna 1: Faixa + GPU/CPU */}
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: best ? 'var(--accent-2)' : 'var(--dim)', fontWeight: 600 }}>
+                          {best && <span>♛ Melhor R$/FPS</span>}
+                          {best && <span>·</span>}
+                          <span>{TIER_LABEL[b.tier] ?? b.tier}</span>
                         </div>
-                      )}
-                      <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: 'var(--dim)' }}>
-                        {TIER_LABEL[b.tier] ?? b.tier}
-                      </span>
-                      <span style={{ fontWeight: 600, fontSize: 16, color: 'var(--strong)', minHeight: 44 }}>
-                        {meta?.gpu ? (
-                          <>
-                            {meta.gpu}
-                            <span style={{ display: 'block', fontSize: 13, fontWeight: 400, color: 'var(--dim)', marginTop: 2 }}>
-                              {meta.cpu}
-                            </span>
-                          </>
-                        ) : b.title}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
-                        <span className="mono" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1, color: 'var(--accent)' }}>
-                          {Math.round(b.avg_fps)}
-                        </span>
-                        <span style={{ fontSize: 13, color: 'var(--dim)' }}>FPS médios · 1080p</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line2)', fontSize: 13, gap: 8 }}>
-                        <span className="mono" style={{ color: 'var(--strong)', fontWeight: 600 }}>{fmtR(b.total_price_brl)}</span>
-                        <span className="mono" style={{ color: 'var(--dim)' }}>{fmtCpf(b.rs_per_fps)}/FPS · 1080p</span>
-                      </div>
-                      {meta && (
-                        <div style={{ marginTop: 4 }}>
-                          <FreshnessPill meta={meta.priceMeta} />
+                        <div style={{ fontWeight: 700, fontSize: 17.5, color: 'var(--strong)', marginTop: 3 }}>
+                          {meta?.gpu || b.title}
                         </div>
-                      )}
+                        {meta?.cpu && (
+                          <div style={{ fontSize: 14, color: 'var(--dim)', marginTop: 1 }}>
+                            {meta.cpu}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Coluna 2: Régua de FPS 1080p na mesma escala */}
+                      <div data-bar>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 6 }}>
+                          <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: 'var(--strong)' }}>
+                            {Math.round(b.avg_fps)}
+                          </span>
+                          <span style={{ fontSize: 13.5, color: 'var(--dim)' }}>FPS médios · 1080p</span>
+                        </div>
+                        <div className="telemetry-track" style={{ height: 6 }}>
+                          <div
+                            className="telemetry-fill"
+                            style={{
+                              width: `${fpsPct}%`,
+                              background: best ? 'var(--accent)' : 'var(--dim)',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Coluna 3: Eficiência R$/FPS */}
+                      <div>
+                        <div style={{ fontSize: 12.5, color: 'var(--dim)' }}>Custo por frame</div>
+                        <div className="mono" style={{ fontSize: 18, fontWeight: 700, color: best ? 'var(--accent)' : 'var(--text)' }}>
+                          {fmtCpf(b.rs_per_fps)}
+                          <span style={{ fontSize: 12.5, fontWeight: 400, color: 'var(--dim)' }}>/FPS · 1080p</span>
+                        </div>
+                      </div>
+
+                      {/* Coluna 4: Preço total + Frescor */}
+                      <div style={{ textAlign: 'right' }}>
+                        <div className="mono" style={{ fontSize: 18, fontWeight: 700, color: 'var(--strong)' }}>
+                          {fmtR(b.total_price_brl)}
+                        </div>
+                        {meta && (
+                          <div style={{ marginTop: 2 }}>
+                            <FreshnessLabel meta={meta.priceMeta} />
+                          </div>
+                        )}
+                      </div>
                     </Link>
                   )
                 })}
@@ -380,24 +429,20 @@ export default async function HomePage() {
           )}
 
           {groups.length > 0 && (
-            <div style={{ marginTop: validBuilds.length > 0 ? 32 : 0 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
-                <h3 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(18px,2.4vw,22px)', margin: 0, color: 'var(--strong)' }}>
-                  Melhor PC por orçamento
-                </h3>
-                <Link href="/melhor-pc-gamer" style={{ fontSize: 13, color: 'var(--accent-2)' }}>ver a lista completa →</Link>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ marginTop: 32, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }} data-reveal>
+              <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--dim)' }}>
+                Recortes diretos por orçamento:
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px' }}>
                 {groups.map((g) => (
                   <Link
                     key={g.from}
                     href={`/melhor-pc-gamer/${budgetSlug(g.from)}`}
-                    className="hovcard"
-                    style={{ ...chip, fontWeight: 500, fontSize: 13.5 }}
+                    style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text)' }}
                   >
-                    até {fmtBudget(g.from)}
-                    <span className="mono" style={{ color: 'var(--dim)', marginLeft: 8 }}>
-                      {Math.round(g.pick.avg_fps)} FPS · 1080p
+                    até {fmtBudget(g.from)}{' '}
+                    <span className="mono" style={{ fontSize: 13, color: 'var(--dim)', fontWeight: 500 }}>
+                      ({Math.round(g.pick.avg_fps)} FPS · 1080p)
                     </span>
                   </Link>
                 ))}
@@ -407,117 +452,253 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* ============ 02 · FERRAMENTAS: MONTAR, UPGRADE, PEÇAS + ESPECIALIZADAS ============ */}
-      <section className="home-section">
-        <div className="home-section-head">
-          <div>
-            <div className="home-eyebrow">02 · Ferramentas de decisão</div>
-            <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(24px,3.2vw,32px)', margin: 0, color: 'var(--strong)' }}>
-              Monte, faça upgrade ou compare peça por peça
+      {/* ============ PLANO 2 (--bg-1): BANCADA DE FERRAMENTAS SEM CARD-SOUP ============ */}
+      <section className="plane-band-alt">
+        <div
+          className="monograph-wrap"
+          style={{
+            paddingTop: 'clamp(48px, 6vw, 80px)',
+            paddingBottom: 'clamp(48px, 6vw, 80px)',
+          }}
+        >
+          <div data-reveal style={{ marginBottom: 32 }}>
+            <h2
+              className="disp"
+              style={{
+                fontWeight: 700,
+                fontSize: 'clamp(26px, 3.3vw, 38px)',
+                lineHeight: 1.08,
+                margin: 0,
+                color: 'var(--strong)',
+              }}
+            >
+              Monte do zero, troque uma peça ou teste no laboratório
             </h2>
-            <p className="home-subtitle">
-              Todas as ferramentas usam o mesmo catálogo, as mesmas medidas físicas de gabinete e a mesma base de FPS por resolução.
+            <p style={{ fontSize: 16, color: 'var(--dim)', margin: '10px 0 0', maxWidth: '58ch' }}>
+              Todas as ferramentas compartilham o mesmo catálogo, as mesmas cotas físicas de gabinete em milímetros e a mesma base de FPS em 1080p, 1440p e 4K.
             </p>
           </div>
-        </div>
 
-        <div className="home-tools-primary stag">
-          {PRIMARY_TOOL_CARDS.map((card) => (
-            <HomeFeatureCard key={card.href} card={card} prominent />
-          ))}
-        </div>
+          {/* Duas bancadas principais divididas por fio arquitetural */}
+          <div className="workbench-split" data-reveal>
+            <Link
+              href={builderCard.href}
+              className="workbench-pane"
+              data-umami-event={builderCard.umamiEvent}
+            >
+              <h3 className="disp" style={{ fontSize: 'clamp(22px, 2.4vw, 28px)', margin: 0, color: 'var(--strong)' }}>
+                {builderCard.title}
+              </h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.58, color: 'var(--dim)', margin: 0, maxWidth: '48ch' }}>
+                {builderCard.description}
+              </p>
+              <div className="mono" style={{ fontSize: 13, color: 'var(--fresh)' }}>
+                Soquete · DDR · Folga de GPU/cooler em mm · Carga da fonte em watts
+              </div>
+              <span className="workbench-action">{builderCard.cta} →</span>
+            </Link>
 
-        <div className="home-tools-secondary">
-          {SPECIALIZED_TOOL_CARDS.map((card) => (
-            <HomeFeatureCard key={card.href} card={card} />
-          ))}
+            <Link
+              href={upgradeCard.href}
+              className="workbench-pane"
+              data-umami-event={upgradeCard.umamiEvent}
+            >
+              <h3 className="disp" style={{ fontSize: 'clamp(22px, 2.4vw, 28px)', margin: 0, color: 'var(--strong)' }}>
+                {upgradeCard.title}
+              </h3>
+              <p style={{ fontSize: 15.5, lineHeight: 1.58, color: 'var(--dim)', margin: 0, maxWidth: '48ch' }}>
+                {upgradeCard.description}
+              </p>
+              <div className="mono" style={{ fontSize: 13, color: 'var(--accent-2)' }}>
+                Ganho relativo (%) · R$ por +1 FPS ganho · 1080p, 1440p e 4K
+              </div>
+              <span className="workbench-action">{upgradeCard.cta} →</span>
+            </Link>
+          </div>
+
+          {/* Diretório aberto dos 5 instrumentos especializados */}
+          <div className="instrument-directory" data-stagger style={{ marginTop: 12 }}>
+            {directoryTools.map((tool) => (
+              <Link
+                key={tool.href}
+                href={tool.href}
+                className="instrument-entry"
+                data-umami-event={tool.umamiEvent}
+              >
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+                  <span className="instrument-title">{tool.title}</span>
+                </div>
+                <p style={{ fontSize: 14.5, lineHeight: 1.55, color: 'var(--dim)', margin: 0 }}>
+                  {tool.description}
+                </p>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent-2)', marginTop: 'auto', paddingTop: 4 }}>
+                  {tool.cta}
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* ============ 03 · VERTICAL DE MONITORES (/monitor + 6 PERFIS) ============ */}
-      <section className="home-section">
-        <div className="home-section-head">
+      {/* ============ MONITORES: MATRIZ ABERTA DE RESOLUÇÃO × HZ ============ */}
+      <section
+        className="monograph-wrap"
+        style={{
+          paddingTop: 'clamp(48px, 6vw, 80px)',
+          paddingBottom: 'clamp(48px, 6vw, 80px)',
+        }}
+      >
+        <div
+          data-reveal
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            flexWrap: 'wrap',
+            gap: 16,
+            marginBottom: 24,
+          }}
+        >
           <div>
-            <div className="home-eyebrow">03 · Vertical de Monitores</div>
-            <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(24px,3.2vw,32px)', margin: 0, color: 'var(--strong)' }}>
+            <h2
+              className="disp"
+              style={{
+                fontWeight: 700,
+                fontSize: 'clamp(26px, 3.3vw, 38px)',
+                lineHeight: 1.08,
+                margin: 0,
+                color: 'var(--strong)',
+              }}
+            >
               Qual monitor casa com o FPS do seu PC?
             </h2>
-            <p className="home-subtitle">
-              Informe GPU e CPU para estimar seu FPS em 1080p, 1440p e 4K e escolher entre os 6 perfis de tela sem pagar por Hz que o setup não entrega.
+            <p style={{ fontSize: 16, color: 'var(--dim)', margin: '8px 0 0', maxWidth: '56ch' }}>
+              Cruze sua placa de vídeo e processador com os seis perfis de tela para não pagar por Hz que o setup não entrega.
             </p>
           </div>
-          <Link
-            href="/monitor"
-            className="btn"
-            data-umami-event="home-monitor-cta"
-            style={{
-              background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 600,
-              fontSize: 14, padding: '11px 18px', borderRadius: 8, boxShadow: 'var(--shadow-sm)',
-            }}
-          >
-            Abrir calculadora de monitor →
+          <Link href="/monitor" className="ts-cta-btn" data-umami-event="home-monitor-cta">
+            Abrir calculadora de monitor
           </Link>
         </div>
 
-        <div className="home-monitor-grid">
-          {MONITOR_PROFILE_LIST.map((profile) => (
+        <HomeMonitorMatcher profiles={MONITOR_PROFILE_LIST} />
+      </section>
+
+      {/* ============ VERTICAIS HABILITADAS POR FLAG (JOGOS STEAM BR & CONTA/ALERTAS) ============ */}
+      {(flagged.games || flagged.accounts) && (
+        <section className="plane-band-alt">
+          <div
+            className="monograph-wrap"
+            style={{
+              paddingTop: 'clamp(44px, 5vw, 72px)',
+              paddingBottom: 'clamp(44px, 5vw, 72px)',
+              display: 'grid',
+              gridTemplateColumns:
+                flagged.games && flagged.accounts ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
+              gap: '36px 48px',
+            }}
+          >
+            {flagged.games && (
+              <div data-reveal>
+                <h2 className="disp" style={{ fontSize: 'clamp(22px, 2.6vw, 30px)', margin: '0 0 10px', color: 'var(--strong)' }}>
+                  {flagged.games.title}
+                </h2>
+                <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', margin: '0 0 18px', maxWidth: '52ch' }}>
+                  {flagged.games.description}
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {flagged.games.links.map((lnk, idx) => (
+                    <Link
+                      key={lnk.href}
+                      href={lnk.href}
+                      className={idx === 0 ? 'ts-cta-btn' : 'ts-secondary-btn'}
+                      data-umami-event={lnk.umamiEvent}
+                    >
+                      {lnk.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {flagged.accounts && (
+              <div data-reveal>
+                <h2 className="disp" style={{ fontSize: 'clamp(22px, 2.6vw, 30px)', margin: '0 0 10px', color: 'var(--strong)' }}>
+                  {flagged.accounts.title}
+                </h2>
+                <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', margin: '0 0 18px', maxWidth: '52ch' }}>
+                  {flagged.accounts.description}
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {flagged.accounts.links.map((lnk, idx) => (
+                    <Link
+                      key={lnk.href}
+                      href={lnk.href}
+                      className={idx === 0 ? 'ts-cta-btn' : 'ts-secondary-btn'}
+                      data-umami-event={lnk.umamiEvent}
+                    >
+                      {lnk.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ============ METODOLOGIA, DADOS ABERTOS E INDEPENDÊNCIA (COLUNAS ABERTAS) ============ */}
+      <section
+        className="monograph-wrap"
+        style={{
+          paddingTop: 'clamp(48px, 6vw, 80px)',
+          paddingBottom: 'clamp(24px, 4vw, 40px)',
+        }}
+      >
+        <div data-reveal style={{ marginBottom: 24 }}>
+          <h2
+            className="disp"
+            style={{
+              fontWeight: 700,
+              fontSize: 'clamp(24px, 3vw, 34px)',
+              lineHeight: 1.1,
+              margin: 0,
+              color: 'var(--strong)',
+            }}
+          >
+            Como medimos — sem chute nem ranking comprado
+          </h2>
+        </div>
+
+        <div className="provenance-columns" data-stagger>
+          {TRUST_CARDS.map((item) => (
             <Link
-              key={profile.key}
-              href={`/monitor?perfil=${profile.key}`}
-              className="hovcard home-panel-card"
-              data-umami-event="home-monitor-perfil"
+              key={item.href}
+              href={item.href}
+              data-umami-event={item.umamiEvent}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                color: 'var(--text)',
+                textDecoration: 'none',
+              }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>
-                  {profile.resolution.toUpperCase()}
-                </span>
-                <span className="mono" style={{ fontSize: 11.5, color: 'var(--dim)', padding: '2px 8px', borderRadius: 99, border: '1px solid var(--line)' }}>
-                  {profile.hzRange}
-                </span>
-              </div>
-              <div style={{ fontWeight: 600, fontSize: 15.5, color: 'var(--strong)' }}>
-                {profile.title}
-              </div>
-              <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--dim)' }}>
-                <div><strong style={{ color: 'var(--text)' }}>Tamanho:</strong> {profile.idealSize}</div>
-                <div><strong style={{ color: 'var(--text)' }}>Painel:</strong> {profile.panelTip}</div>
-              </div>
-              <span className="home-card-cta">Ver guia e testar meu setup →</span>
+              <h3 className="disp" style={{ fontSize: 18.5, margin: 0, color: 'var(--strong)' }}>
+                {item.title}
+              </h3>
+              <p style={{ fontSize: 14.5, lineHeight: 1.58, color: 'var(--dim)', margin: 0 }}>
+                {item.description}
+              </p>
+              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent-2)', marginTop: 'auto', paddingTop: 4 }}>
+                {item.cta}
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* ============ 04 · VERTICAIS EM ROLLOUT (SOMENTE QUANDO AS FLAGS ESTÃO LIGADAS) ============ */}
-      {(flagged.games || flagged.accounts) && (
-        <section className="home-section">
-          <div style={{ display: 'grid', gap: 18 }}>
-            {flagged.games && <FlaggedModuleBox mod={flagged.games} />}
-            {flagged.accounts && <FlaggedModuleBox mod={flagged.accounts} />}
-          </div>
-        </section>
-      )}
-
-      {/* ============ CAMADA DE CONFIANÇA: COMO MEDIMOS, SOBRE, DADOS E COMUNIDADE ============ */}
-      <section className="home-section">
-        <div className="home-section-head">
-          <div>
-            <div className="home-eyebrow">Transparência e Lastro</div>
-            <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(22px,2.8vw,28px)', margin: 0, color: 'var(--strong)' }}>
-              Como a gente trabalha — sem chute nem ranking comprado
-            </h2>
-          </div>
-        </div>
-
-        <div className="home-trust-grid">
-          {TRUST_CARDS.map((card) => (
-            <HomeFeatureCard key={card.href} card={card} />
-          ))}
-        </div>
-      </section>
-
-      {/* espaço patrocinado e anúncio: depois das builds e ferramentas, nunca no meio do ranking */}
-      <div style={{ padding: '0 clamp(16px,4vw,40px)' }}>
+      <div className="monograph-wrap">
         <Patrocinado placement="home" />
         <AdSlot client={ads?.client} slot={ads?.slots.home_meio} />
       </div>

@@ -26,6 +26,7 @@ export class AirflowAudioEngine {
   private pumpGain: GainNode | null = null
   private noiseSource: AudioBufferSourceNode | null = null
   private suspendTimer: ReturnType<typeof setTimeout> | null = null
+  private lastParams: AirflowAudioParams | null = null
   private running = false
 
   isRunning(): boolean {
@@ -34,7 +35,9 @@ export class AirflowAudioEngine {
 
   start(params: AirflowAudioParams): boolean {
     if (typeof window === 'undefined') return false
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AudioCtx) return false
 
     if (this.suspendTimer) {
@@ -42,27 +45,42 @@ export class AirflowAudioEngine {
       this.suspendTimer = null
     }
 
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       this.ctx = new AudioCtx()
       this.buildGraph(this.ctx)
     }
 
+    this.running = true
+    this.lastParams = params
+    this.update(params)
+
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume()
+      void this.ctx.resume().then(() => {
+        if (this.running && this.lastParams) {
+          this.update(this.lastParams)
+        }
+      })
     }
 
-    this.running = true
-    this.update(params)
     return true
   }
 
   private buildGraph(ctx: AudioContext): void {
+    // Limiter suave no destino para permitir audibilidade clara sem nunca estourar
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -6
+    limiter.knee.value = 12
+    limiter.ratio.value = 8
+    limiter.attack.value = 0.005
+    limiter.release.value = 0.12
+    limiter.connect(ctx.destination)
+
     const master = ctx.createGain()
     master.gain.value = 0.0001
-    master.connect(ctx.destination)
+    master.connect(limiter)
     this.masterGain = master
 
-    // 1. Ruído rosa (2 segundos em loop suave) para fluxo de ar / turbulência
+    // 1. Ruído rosa normalizado (2 segundos em loop suave) para fluxo de ar / turbulência
     const sampleRate = ctx.sampleRate
     const length = sampleRate * 2
     const buffer = ctx.createBuffer(1, length, sampleRate)
@@ -75,6 +93,7 @@ export class AirflowAudioEngine {
     let b4 = 0
     let b5 = 0
     let b6 = 0
+    let maxAbs = 0.001
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1
       b0 = 0.99886 * b0 + white * 0.0555179
@@ -83,8 +102,16 @@ export class AirflowAudioEngine {
       b3 = 0.86650 * b3 + white * 0.3104856
       b4 = 0.55000 * b4 + white * 0.5329522
       b5 = -0.7616 * b5 - white * 0.0168980
-      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055
+      const sample = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362
+      data[i] = sample
+      if (Math.abs(sample) > maxAbs) maxAbs = Math.abs(sample)
       b6 = white * 0.115926
+    }
+
+    // Normaliza pico para ~0.58 (antes ficava ~0.055, praticamente inaudível em 25-35 dBA)
+    const normScale = 0.58 / maxAbs
+    for (let i = 0; i < length; i++) {
+      data[i] *= normScale
     }
 
     // Crossfade curto nos extremos para loop sem clique
@@ -100,11 +127,11 @@ export class AirflowAudioEngine {
 
     const airFilter = ctx.createBiquadFilter()
     airFilter.type = 'lowpass'
-    airFilter.frequency.value = 520
+    airFilter.frequency.value = 620
     airFilter.Q.value = 0.85
 
     const airGain = ctx.createGain()
-    airGain.gain.value = 0.85
+    airGain.gain.value = 0.9
 
     noise.connect(airFilter)
     airFilter.connect(airGain)
@@ -125,7 +152,7 @@ export class AirflowAudioEngine {
     humFilter.Q.value = 1.4
 
     const humGain = ctx.createGain()
-    humGain.gain.value = 0.06
+    humGain.gain.value = 0.14
 
     humOsc.connect(humFilter)
     humFilter.connect(humGain)
@@ -153,40 +180,60 @@ export class AirflowAudioEngine {
   }
 
   update(params: AirflowAudioParams): void {
-    if (!this.running || !this.ctx || !this.masterGain || !this.airFilter || !this.humOsc || !this.humFilter || !this.humGain || !this.pumpGain) {
+    this.lastParams = params
+    if (
+      !this.running ||
+      !this.ctx ||
+      !this.masterGain ||
+      !this.airFilter ||
+      !this.humOsc ||
+      !this.humFilter ||
+      !this.humGain ||
+      !this.pumpGain
+    ) {
       return
     }
 
     const now = this.ctx.currentTime
-    // Mapeamento perceptual seguro: +10 dBA ≈ dobra volume percebido, teto em 0.34 para nunca estourar
+    // Mapeamento perceptual audível e confortável (18..48 dBA -> 0.14..0.72 com limiter)
     const clampedDba = Math.max(18, Math.min(48, params.totalDba))
     const norm = (clampedDba - 18) / (48 - 18) // 0..1
-    const targetMaster = 0.02 + Math.pow(norm, 1.85) * 0.32
+    const targetMaster = 0.14 + Math.pow(norm, 1.45) * 0.58
 
     // Frequência de corte do vento sobe com RPM e GPU mais compacta (menor fan = som mais agudo)
     const effectiveRpm = params.activeFans > 0 ? params.avgRpm : 950
     const rpmNorm = Math.max(0, Math.min(1, (effectiveRpm - 500) / 2200))
-    const gpuPitchBias = params.gpuFanCount === 1 ? 260 : params.gpuFanCount === 2 ? 90 : 0
-    const cutoffHz = 260 + rpmNorm * 980 + gpuPitchBias
+    const gpuPitchBias = params.gpuFanCount === 1 ? 280 : params.gpuFanCount === 2 ? 100 : 0
+    const cutoffHz = 340 + rpmNorm * 1180 + gpuPitchBias
 
     // Frequência de passagem de pás (~7 pás) suavizada para não ficar irritante
     const bladeHz = Math.max(75, Math.min(340, (effectiveRpm / 60) * 7))
 
-    this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.08)
-    this.airFilter.frequency.setTargetAtTime(cutoffHz, now, 0.1)
+    this.masterGain.gain.cancelScheduledValues(now)
+    this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.06)
 
-    this.humOsc.frequency.setTargetAtTime(bladeHz, now, 0.1)
-    this.humFilter.frequency.setTargetAtTime(bladeHz * 1.15, now, 0.1)
-    this.humGain.gain.setTargetAtTime(0.035 + rpmNorm * 0.055, now, 0.1)
+    this.airFilter.frequency.cancelScheduledValues(now)
+    this.airFilter.frequency.setTargetAtTime(cutoffHz, now, 0.08)
 
-    this.pumpGain.gain.setTargetAtTime(params.hasPump ? 0.014 : 0.0, now, 0.1)
+    this.humOsc.frequency.cancelScheduledValues(now)
+    this.humOsc.frequency.setTargetAtTime(bladeHz, now, 0.08)
+
+    this.humFilter.frequency.cancelScheduledValues(now)
+    this.humFilter.frequency.setTargetAtTime(bladeHz * 1.15, now, 0.08)
+
+    this.humGain.gain.cancelScheduledValues(now)
+    this.humGain.gain.setTargetAtTime(0.09 + rpmNorm * 0.14, now, 0.08)
+
+    this.pumpGain.gain.cancelScheduledValues(now)
+    this.pumpGain.gain.setTargetAtTime(params.hasPump ? 0.045 : 0.0, now, 0.08)
   }
 
   stop(): void {
     this.running = false
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime
-      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.05)
+      this.masterGain.gain.cancelScheduledValues(now)
+      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.04)
       if (this.suspendTimer) clearTimeout(this.suspendTimer)
       const ctxRef = this.ctx
       this.suspendTimer = setTimeout(() => {

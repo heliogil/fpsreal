@@ -193,8 +193,10 @@ export async function getLiveBuilds(): Promise<CuratedBuild[] | null> {
 }
 
 export async function getLiveBuildBySlug(slug: string): Promise<CuratedBuild | null> {
-  const all = await getLiveBuilds()
-  return all?.find((b) => b.slug === slug) ?? null
+  if (!slug) return null
+  const build = await getJson<BuildOut>(`/builds/${encodeURIComponent(slug)}`)
+  if (!build) return null
+  return buildOutToCurated(build)
 }
 
 export type LiveProduct = {

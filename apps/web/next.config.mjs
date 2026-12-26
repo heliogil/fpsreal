@@ -14,9 +14,10 @@
 const ADS_SCRIPT = 'https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google https://www.googletagservices.com https://*.doubleclick.net'
 const ADS_FRAME = 'https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com'
 const ADS_CONNECT = 'https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net'
+const isProd = process.env.NODE_ENV === 'production'
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${ADS_SCRIPT}`,
+  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"} ${ADS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
@@ -26,7 +27,7 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
+  ...(process.env.NODE_ENV === 'production' ? ['upgrade-insecure-requests'] : []),
 ].join('; ')
 
 const securityHeaders = [

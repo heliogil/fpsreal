@@ -74,18 +74,13 @@ export default async function UpgradePage(props: {
   }
 
   return (
-    <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(28px,4vw,44px) clamp(16px,4vw,40px)' }}>
+    <main style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(28px,4vw,44px) clamp(18px,4vw,48px)' }}>
       <section className="mb-8">
-        <div className="mono text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--accent)' }}>
-          {all.length > 0 ? '● comparador ao vivo' : '○ backend indisponível no momento'}
-        </div>
-        <h1 className="disp" style={{ fontSize: 'clamp(28px,4.4vw,42px)', lineHeight: 1.08, margin: '0 0 10px', color: 'var(--strong)' }}>
+        <h1 className="disp" style={{ fontSize: 'clamp(30px,4.2vw,44px)', lineHeight: 1.05, margin: '0 0 12px', color: 'var(--strong)' }}>
           Comparador de upgrade por peça
         </h1>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 680, margin: 0 }}>
-          Escolha seu sistema base e veja quanto cada opção rende em <strong>% e FPS estimado</strong> para
-          placa de vídeo e processador — ou em <strong>capacidade, banda e classe de interface</strong> para SSD e RAM,
-          sem inventar FPS onde a peça não muda FPS médio.
+        <p style={{ fontSize: 16.5, lineHeight: 1.58, color: 'var(--dim)', maxWidth: '58ch', margin: 0 }}>
+          Escolha seu sistema atual e veja quanto cada opção rende em porcentagem e FPS estimado para placa de vídeo e processador — ou em capacidade e leitura para SSD e memória RAM.
         </p>
       </section>
 
@@ -103,11 +98,11 @@ export default async function UpgradePage(props: {
         initialFpsByCpu={initialFpsByCpu}
       />
 
-      <p className="text-xs mt-6" style={{ color: 'var(--dim2)', lineHeight: 1.6 }}>
+      <p style={{ fontSize: 14, color: 'var(--dim)', lineHeight: 1.6, marginTop: 28 }}>
         Estimativas de FPS calculadas via modelo público âncora+escala (média geométrica dos jogos disponíveis em cada resolução).
         Para conferir se a peça cabe no gabinete e se a fonte aguenta, veja também as{' '}
         <a href="/#challengers" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>builds curadas</a> ou o{' '}
-        <a href="/meu-pc" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>conselheiro rápido (/meu-pc)</a>.
+        <a href="/meu-pc" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>diagnóstico rápido</a>.
       </p>
     </main>
   )

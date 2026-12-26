@@ -9,10 +9,11 @@
  */
 
 import type {
-  AirflowStatus,
   BudgetTier,
   BuildAirflowZoneState,
   BuildClearance,
+  BuildComponents,
+  BuildResult,
   CompatibilityRule,
   CuratedBuild,
   FpsEstimate,
@@ -25,48 +26,10 @@ import type {
   Resolution,
 } from './entities.js'
 
-// WizardInput and GameSlug are owned by wizard.ts (the canonical place for
-// user-facing input shapes). Re-export them here so consumers that import
-// only from repositories still get a complete type surface.
+// Re-export composite and wizard types so consumers importing only from
+// repositories still get the exact same public type surface without cycles.
+export type { BuildComponents, BuildResult } from './entities.js'
 export type { WizardInput, GameSlug } from './wizard.js'
-
-// ============================================================
-// COMPOSITE TYPES USED BY REPOSITORIES
-// ============================================================
-
-/** The eight components that make up a complete PC build. */
-export interface BuildComponents {
-  cpu_id: number
-  gpu_id: number
-  ram_id: number
-  motherboard_id: number
-  storage_id: number
-  psu_id: number
-  case_id: number
-  cooler_id: number
-}
-
-/** Complete wizard output — three ranked builds with full diagnostics. */
-export interface BuildResult {
-  build: CuratedBuild
-  fps_estimates: FpsEstimate[]
-  offers: Array<Offer & { merchant: Merchant }>
-  compatibility_warnings: Array<{
-    rule: CompatibilityRule
-    message: string
-  }>
-  airflow_summary: {
-    pressure_balance: PressureBalance
-    zone_scores: Array<{ zone: string; score: number; status: AirflowStatus }>
-    warnings: string[]
-    confidence: string
-  }
-  clearance_warnings: Array<{
-    slot: string
-    remaining_mm: number
-    is_tight: boolean
-  }>
-}
 
 // ============================================================
 // PRODUCT CATALOG REPOSITORY

@@ -58,6 +58,7 @@ export default function UnifiedAirflowViewport({
       cfg.gpuFanCount,
       cfg.psuAirflowMode,
       cfg.gpuProfile.alternateSpinning ?? cfg.gpuFanCount === 3,
+      cfg.gpuProfile.lengthMm,
     ).then((res) => {
       if (!cancelled) {
         setField(res)
@@ -83,7 +84,7 @@ export default function UnifiedAirflowViewport({
         solving={solving}
       />
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2 text-[11px]"
+        className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2 text-xs"
         style={{ color: 'var(--dim)' }}
       >
         <span>

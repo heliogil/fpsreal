@@ -21,6 +21,12 @@ CATALOG_SAMPLE = [
         "specs": {"vram_gb": 16},
     },
     {
+        "sku": "gpu-rx-9060-xt",
+        "name": "Radeon RX 9060 XT 16GB",
+        "category": "gpu",
+        "specs": {"vram_gb": 16},
+    },
+    {
         "sku": "cooler-ak400",
         "name": "DeepCool AK400",
         "category": "cooler",
@@ -38,6 +44,17 @@ def test_rtx_5060_ti_16gb_casa_corretamente():
     got = match_product("Placa de Vídeo GeForce RTX 5060 Ti 16GB GDDR7 MSI Ventus 2X", 3499.0, CATALOG_SAMPLE)
     assert got is not None
     assert got["sku"] == "gpu-rtx-5060-ti"
+
+
+def test_rx_9060_xt_8gb_rejeita_variante_16gb():
+    assert match_product("Placa de Vídeo RX 9060 XT 8GB GDDR6 Sapphire Pulse", 2199.0, CATALOG_SAMPLE) is None
+    assert match_product("AMD Radeon RX 9060 XT 8 GB Challenger OC", 2249.0, CATALOG_SAMPLE) is None
+
+
+def test_rx_9060_xt_16gb_casa_corretamente():
+    got = match_product("Placa de Vídeo AMD Radeon RX 9060 XT 16GB GDDR6 XFX Swift", 2799.0, CATALOG_SAMPLE)
+    assert got is not None
+    assert got["sku"] == "gpu-rx-9060-xt"
 
 
 def test_cooler_ak400_rejeita_subvariantes_e_teclado():

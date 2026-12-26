@@ -82,16 +82,175 @@ function getInternalObstacles(caseLayout: CaseLayout, coolerMode: CoolerMode): O
     return obs
   }
 
-  const obs: ObstacleBox[] = [
-    { x0: 0.0, y0: 0.0, x1: 1.0, y1: 0.14 },
-    { x0: 0.26, y0: 0.36, x1: 0.84, y1: 0.44 },
-  ]
+  // No mid-tower, o corpo da GPU NÃO tem bloco sólido bloqueando nenhuma de suas 1/2/3 fans:
+  // toda a extensão do dissipador é modelada como meio poroso térmico, e CADA fan individual
+  // da GPU (posicionada exatamente pela mesma geometria CAD 1:100 mm do 3D) recebe seu próprio
+  // stencil ativo de velocidade e sementes de streamlines.
+  const obs: ObstacleBox[] = [{ x0: 0.0, y0: 0.0, x1: 1.0, y1: 0.14 }]
   if (coolerMode === 'air-tower') {
     obs.push({ x0: 0.56, y0: 0.58, x1: 0.78, y1: 0.82 })
   } else {
     obs.push({ x0: 0.62, y0: 0.64, x1: 0.72, y1: 0.74 })
   }
   return obs
+}
+
+export interface GpuFanPoint {
+  index: number
+  /** Coordenada normalizada dentro do gabinete (0..1) */
+  cx: number
+  cy: number
+  /** Coordenada no domínio expandido (0..1) */
+  domNx: number
+  domNy: number
+}
+
+/**
+ * Calcula a geometria exata (escala 1:100 mm idêntica ao AirflowScene3D.tsx) da GPU
+ * e a posição individual (cx, cy) de CADA uma de suas 1, 2 ou 3 ventoinhas.
+ */
+export function computeGpuFanGeometry(
+  caseLayout: CaseLayout,
+  caseD: number,
+  caseH: number,
+  gpuFanCount: GpuFanCount,
+  gpuLengthMm?: number,
+): {
+  bodyBox: ObstacleBox
+  fans: GpuFanPoint[]
+} {
+  const targetLenM =
+    (gpuLengthMm && gpuLengthMm > 0
+      ? gpuLengthMm
+      : gpuFanCount === 1
+        ? 180
+        : gpuFanCount === 2
+          ? 240
+          : 285) / 1000
+
+  if (caseLayout === 'vertical-tower') {
+    const gpuLenM = Math.min(caseH - 0.045, targetLenM)
+    const gpuThickM = 0.044
+    const gpuCx = Math.max(0.55, Math.min(0.95, (caseD - 0.035 - gpuThickM * 0.5) / caseD))
+    const gpuCy = Math.max(0.18, Math.min(0.78, (gpuLenM * 0.5 + 0.036) / caseH))
+    const halfCy = Math.min(0.42, (gpuLenM / caseH) * 0.5)
+    const offsets =
+      gpuFanCount === 1 ? [0] : gpuFanCount === 2 ? [-halfCy * 0.5, halfCy * 0.5] : [-halfCy * 0.64, 0, halfCy * 0.64]
+
+    return {
+      bodyBox: {
+        x0: Math.max(0.55, gpuCx - 0.08),
+        x1: Math.min(0.98, gpuCx + 0.08),
+        y0: Math.max(0.06, gpuCy - halfCy),
+        y1: Math.min(0.92, gpuCy + halfCy),
+      },
+      fans: offsets.map((dy, index) => {
+        const cy = Math.max(0.10, Math.min(0.88, gpuCy + dy))
+        return {
+          index,
+          cx: gpuCx,
+          cy,
+          domNx: caseToDomainX(gpuCx),
+          domNy: caseToDomainY(cy),
+        }
+      }),
+    }
+  }
+
+  // Mid-Tower / Micro-ATX / Aquário / Full-Tower (idêntico ao AirflowScene3D.tsx)
+  const shroudH = 0.092
+  const gpuLenM = Math.min(caseD - 0.055, targetLenM)
+  const gpuX3d = caseD * 0.5 - gpuLenM * 0.5 - 0.022
+  const gpuCx = Math.max(0.24, Math.min(0.86, gpuX3d / caseD + 0.5))
+  const gpuCy = Math.max(0.24, Math.min(0.56, (shroudH + 0.092) / caseH))
+  const halfCx = Math.min(0.42, (gpuLenM / caseD) * 0.5)
+  const offsets =
+    gpuFanCount === 1 ? [0] : gpuFanCount === 2 ? [-halfCx * 0.5, halfCx * 0.5] : [-halfCx * 0.64, 0, halfCx * 0.64]
+
+  return {
+    bodyBox: {
+      x0: Math.max(0.08, gpuCx - halfCx),
+      x1: Math.min(0.96, gpuCx + halfCx),
+      y0: Math.max(0.18, gpuCy - 0.045),
+      y1: Math.min(0.62, gpuCy + 0.045),
+    },
+    fans: offsets.map((dx, index) => {
+      const cx = Math.max(0.12, Math.min(0.92, gpuCx + dx))
+      return {
+        index,
+        cx,
+        cy: gpuCy,
+        domNx: caseToDomainX(cx),
+        domNy: caseToDomainY(gpuCy),
+      }
+    }),
+  }
+}
+
+/**
+ * Calcula a posição normalizada (cx, cy ∈ 0..1) de CADA ventoinha do gabinete
+ * usando a mesma geometria CAD 1:100 mm do AirflowScene3D.tsx, garantindo alinhamento
+ * milimétrico entre cada rotor 3D (frente, traseira, topo, base) e o fluxo CFD.
+ */
+export function computeCaseFanPosition(
+  slot: Pick<FanSlotConfig, 'id' | 'face' | 'nx' | 'ny'>,
+  caseLayout: CaseLayout,
+  caseD: number,
+  caseH: number,
+): { cx: number; cy: number } {
+  const D = caseD * 10
+  const H = caseH * 10
+  const fanSize = 1.2 // 120 mm
+  const clamp01 = (v: number, lo = 0.04, hi = 0.96) => Math.max(lo, Math.min(hi, v))
+
+  if (slot.face === 'front') {
+    if (caseLayout === 'vertical-tower') {
+      const psuBottomY = H - 0.86 - 0.08
+      const verticalRadTopY = psuBottomY - 0.01
+      const verticalFanMidY = verticalRadTopY - 0.30 - fanSize / 2
+      const verticalFanLowY = verticalFanMidY - fanSize - 0.02
+      const fy =
+        slot.id === 'front-low'
+          ? verticalFanLowY
+          : slot.id === 'front-mid'
+            ? verticalFanMidY
+            : H - 0.85
+      return { cx: 0.04, cy: clamp01(fy / H, 0.08, 0.92) }
+    }
+    const baseY = 0.92 + 0.75
+    const fy =
+      slot.id === 'front-low'
+        ? baseY
+        : slot.id === 'front-mid'
+          ? baseY + fanSize + 0.04
+          : baseY + (fanSize + 0.04) * 2
+    return { cx: 0.04, cy: clamp01(fy / H, 0.08, 0.92) }
+  }
+
+  if (slot.face === 'rear') {
+    const fy = H - 0.95
+    return { cx: 0.96, cy: clamp01(fy / H, 0.12, 0.92) }
+  }
+
+  if (slot.face === 'top') {
+    const fx =
+      caseLayout === 'vertical-tower'
+        ? slot.id === 'top-rear'
+          ? D / 2 - 0.78
+          : -D / 2 + 0.78
+        : slot.id === 'top-front'
+          ? -0.45
+          : 0.82
+    return { cx: clamp01(fx / D + 0.5, 0.12, 0.88), cy: 0.96 }
+  }
+
+  if (slot.face === 'bottom') {
+    const fx =
+      caseLayout === 'vertical-tower' ? 0.0 : slot.id === 'bottom-front' ? -0.55 : 0.72
+    return { cx: clamp01(fx / D + 0.5, 0.12, 0.88), cy: 0.06 }
+  }
+
+  return { cx: slot.nx, cy: slot.ny }
 }
 
 function bilerp(arr: Float32Array, cols: number, rows: number, x: number, y: number): number {
@@ -124,12 +283,14 @@ export async function solveAirflowClient(
   gpuFanCount: GpuFanCount = 3,
   psuMode: PsuAirflowMode = 'isolated',
   alternateSpinning: boolean = gpuFanCount === 3,
+  gpuLengthMm?: number,
 ): Promise<FlowFieldResult> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
 
   const caseD = caseDimsMm ? caseDimsMm.depthMm / 1000 : caseLayout === 'vertical-tower' ? 0.275 : 0.453
   const caseH = caseDimsMm ? caseDimsMm.heightMm / 1000 : caseLayout === 'vertical-tower' ? 0.405 : 0.466
   const caseW = caseDimsMm ? caseDimsMm.widthMm / 1000 : 0.215
+  const gpuGeom = computeGpuFanGeometry(caseLayout, caseD, caseH, gpuFanCount, gpuLengthMm)
 
   // Dimensões totais do túnel de vento (incluindo ar ambiente ao redor do gabinete!)
   const domD = caseD / (CASE_X1 - CASE_X0)
@@ -171,6 +332,17 @@ export async function solveAirflowClient(
             solid[k] = 1
             break
           }
+        }
+        // Dissipador de aletas da GPU horizontal (mid-tower): meio poroso permeável na extensão real da GPU
+        if (
+          caseLayout !== 'vertical-tower' &&
+          !solid[k] &&
+          cx >= gpuGeom.bodyBox.x0 &&
+          cx <= gpuGeom.bodyBox.x1 &&
+          cy >= gpuGeom.bodyBox.y0 &&
+          cy <= gpuGeom.bodyBox.y1
+        ) {
+          porousDrag[k] = 0.18
         }
       }
 
@@ -233,10 +405,23 @@ export async function solveAirflowClient(
     else if (s.face === 'bottom') dirY = s.role === 'in' ? 1 : -1
     else if (s.face === 'top') dirY = s.role === 'in' ? -1 : 1
 
-    const domNx = caseToDomainX(s.nx)
-    const domNy = caseToDomainY(s.ny)
-    const ci = Math.max(1, Math.min(cols - 2, Math.floor(domNx * cols)))
-    const cj = Math.max(1, Math.min(rows - 2, Math.floor(domNy * rows)))
+    const pos = computeCaseFanPosition(s, caseLayout, caseD, caseH)
+    const domNx = caseToDomainX(pos.cx)
+    const domNy = caseToDomainY(pos.cy)
+    // Ancora o stencil da fan exatamente sobre a parede real do gabinete (cruzando 2 células para dentro e 2 para fora),
+    // garantindo que TODA fan ativa (frente, traseira, topo ou base) gere jato/sucção real atravessando o mesh.
+    const ci =
+      s.face === 'front'
+        ? cI0
+        : s.face === 'rear'
+          ? cI1
+          : Math.max(1, Math.min(cols - 2, Math.floor(domNx * cols)))
+    const cj =
+      s.face === 'bottom'
+        ? cJ0
+        : s.face === 'top'
+          ? cJ1
+          : Math.max(1, Math.min(rows - 2, Math.floor(domNy * rows)))
     const cells: number[] = []
     const radI = s.face === 'front' || s.face === 'rear' ? 2 : 3
     const radJ = s.face === 'front' || s.face === 'rear' ? 3 : 2
@@ -246,15 +431,16 @@ export async function solveAirflowClient(
         const ii = Math.max(1, Math.min(cols - 2, ci + di))
         const jj = Math.max(1, Math.min(rows - 2, cj + dj))
         const k = jj * cols + ii
-        // REGRA DURA: toda ventoinha ativa abre passagem real na parede/mesh — nunca pode ficar bloqueada por solid=1!
+        // REGRA DURA: toda ventoinha ativa abre passagem limpa na parede/mesh — sem solid=1 e sem duplo arrasto
+        // (a perda por filtro/radiador já foi descontada no CFM calculado em evaluateAirflowConfig).
         const onCaseWall =
-          (s.face === 'front' && Math.abs(ii - cI0) <= 1) ||
-          (s.face === 'rear' && Math.abs(ii - cI1) <= 1) ||
-          (s.face === 'bottom' && Math.abs(jj - cJ0) <= 1) ||
-          (s.face === 'top' && Math.abs(jj - cJ1) <= 1)
-        if (onCaseWall && solid[k]) {
+          (s.face === 'front' && Math.abs(ii - cI0) <= 2) ||
+          (s.face === 'rear' && Math.abs(ii - cI1) <= 2) ||
+          (s.face === 'bottom' && Math.abs(jj - cJ0) <= 2) ||
+          (s.face === 'top' && Math.abs(jj - cJ1) <= 2)
+        if (onCaseWall) {
           solid[k] = 0
-          porousDrag[k] = 0.16
+          porousDrag[k] = 0
         }
         if (!solid[k]) cells.push(k)
       }
@@ -269,6 +455,64 @@ export async function solveAirflowClient(
       domNy,
       face: s.face,
     })
+  }
+
+  // Stencils individuais marcados para CADA fan da GPU (1, 2 ou 3) na sua coordenada CAD exata!
+  const altSpinBonus = gpuFanCount === 3 && alternateSpinning ? 1.04 : 1.0
+  const gpuJetSpeed = (1.35 + gpuFanCount * 0.42) * altSpinBonus
+  interface GpuFanStencil {
+    fan: GpuFanPoint
+    cells: number[]
+    vx: number
+    vy: number
+  }
+  const gpuFanStencils: GpuFanStencil[] = []
+
+  for (const gf of gpuGeom.fans) {
+    const ci =
+      gpuExhaustMode === 'right-exhaust' || gpuExhaustMode === 'right-intake'
+        ? cI1
+        : Math.max(1, Math.min(cols - 2, Math.floor(gf.domNx * cols)))
+    const cj = Math.max(1, Math.min(rows - 2, Math.floor(gf.domNy * rows)))
+    const cells: number[] = []
+
+    if (gpuExhaustMode === 'right-exhaust' || gpuExhaustMode === 'right-intake') {
+      const signX = gpuExhaustMode === 'right-exhaust' ? 1 : -1
+      for (let dj = -2; dj <= 2; dj++) {
+        for (let di = -3; di <= 2; di++) {
+          const ii = Math.max(1, Math.min(cols - 2, ci + di))
+          const jj = Math.max(1, Math.min(rows - 2, cj + dj))
+          const k = jj * cols + ii
+          if (Math.abs(ii - cI1) <= 2) {
+            solid[k] = 0
+            porousDrag[k] = 0
+          }
+          if (!solid[k]) cells.push(k)
+        }
+      }
+      gpuFanStencils.push({ fan: gf, cells, vx: signX * gpuJetSpeed, vy: 0.12 })
+    } else {
+      // Mid-tower (GPU horizontal): cada fan individual (1ª, 2ª, 3ª) suga ar de baixo e expele para cima/trás
+      // sem nunca ficar bloqueada por solid=1 ou duplo arrasto!
+      for (let dj = -2; dj <= 3; dj++) {
+        for (let di = -2; di <= 2; di++) {
+          const ii = Math.max(1, Math.min(cols - 2, ci + di))
+          const jj = Math.max(1, Math.min(rows - 2, cj + dj))
+          const k = jj * cols + ii
+          solid[k] = 0
+          porousDrag[k] = 0
+          cells.push(k)
+        }
+      }
+      // Fans mais à frente têm mais componente vertical (flow-through); fans traseiras empurram mais para a exaustão traseira
+      const rearBias = gf.index === gpuGeom.fans.length - 1 ? 0.42 : 0.24
+      gpuFanStencils.push({
+        fan: gf,
+        cells,
+        vx: gpuJetSpeed * rearBias,
+        vy: gpuJetSpeed * 0.72,
+      })
+    }
   }
 
   let ux = new Float32Array(N)
@@ -312,45 +556,12 @@ export async function solveAirflowClient(
       }
     }
 
-    // Vetor real das 1/2/3 fans da GPU atravessando o mesh direito (para fora ou para dentro!)
-    // Alternate Spinning (central invertida com pás espelhadas) reduz cisalhamento entre fans (+4% pressão efetiva)
-    const altSpinBonus = gpuFanCount === 3 && alternateSpinning ? 1.04 : 1.0
-    const gpuJetSpeed = (1.2 + gpuFanCount * 0.48) * altSpinBonus
-    const gpuSpan = gpuFanCount === 1 ? 0.24 : gpuFanCount === 2 ? 0.42 : 0.62
-
-    if (gpuExhaustMode === 'right-exhaust') {
-      const cyMid = caseLayout === 'vertical-tower' ? 0.44 : 0.42
-      const jMin = Math.floor(caseToDomainY(Math.max(0.08, cyMid - gpuSpan * 0.5)) * rows)
-      const jMax = Math.floor(caseToDomainY(Math.min(0.88, cyMid + gpuSpan * 0.5)) * rows)
-      const iStart = Math.floor(caseToDomainX(0.76) * cols)
-      const iEnd = Math.min(cols - 2, cI1 + 2)
-      for (let j = jMin; j <= jMax; j++) {
-        for (let i = iStart; i <= iEnd; i++) {
-          const k = j * cols + i
-          if (!solid[k]) ux[k] = ux[k] * 0.35 + gpuJetSpeed * 0.65
-        }
-      }
-    } else if (gpuExhaustMode === 'right-intake') {
-      const cyMid = caseLayout === 'vertical-tower' ? 0.44 : 0.42
-      const jMin = Math.floor(caseToDomainY(Math.max(0.08, cyMid - gpuSpan * 0.5)) * rows)
-      const jMax = Math.floor(caseToDomainY(Math.min(0.88, cyMid + gpuSpan * 0.5)) * rows)
-      const iStart = Math.floor(caseToDomainX(0.78) * cols)
-      const iEnd = Math.min(cols - 2, cI1 + 2)
-      for (let j = jMin; j <= jMax; j++) {
-        for (let i = iStart; i <= iEnd; i++) {
-          const k = j * cols + i
-          if (!solid[k]) ux[k] = ux[k] * 0.35 - gpuJetSpeed * 0.65
-        }
-      }
-    } else {
-      const iStart = Math.floor(caseToDomainX(0.32) * cols)
-      const iEnd = Math.floor(caseToDomainX(0.78) * cols)
-      const jLow = Math.floor(caseToDomainY(0.28) * rows)
-      const jHigh = Math.floor(caseToDomainY(0.52) * rows)
-      for (let j = jLow; j <= jHigh; j++) {
-        for (let i = iStart; i <= iEnd; i++) {
-          const k = j * cols + i
-          if (!solid[k]) uy[k] = uy[k] * 0.55 + gpuJetSpeed * 0.65 * 0.45
+    // Aplica o vetor físico individual de CADA fan marcada da GPU (1ª, 2ª, 3ª) no seu posicionamento exato
+    for (const gfs of gpuFanStencils) {
+      for (const k of gfs.cells) {
+        if (!solid[k]) {
+          ux[k] = ux[k] * 0.35 + gfs.vx * 0.65
+          uy[k] = uy[k] * 0.35 + gfs.vy * 0.65
         }
       }
     }
@@ -436,7 +647,7 @@ export async function solveAirflowClient(
     }
 
     const omega = 1.55
-    for (let it = 0; it < 20; it++) {
+    for (let it = 0; it < 32; it++) {
       for (let j = 0; j < rows; j++) {
         for (let i = 0; i < cols; i++) {
           const k = j * cols + i
@@ -639,9 +850,13 @@ export async function solveAirflowClient(
     hotspots.push(mkHs('aio-rad-top', 'Radiador AIO 240 (topo)', 0.57, 0.90, 0.75))
   }
 
-  // Streamlines começam FORA do gabinete (ar ambiente sendo sugado através do mesh!) e terminam FORA nas saídas!
+  // Streamlines bidirecionais:
+  // 1) Para frente (+1) a partir de TODA fan de entrada (puxando ar externo através do mesh).
+  // 2) Para trás (-1, invertida ao final para manter o sentido físico do fluxo) a partir de TODA fan
+  //    de saída, garantindo que exaustores traseiros/topo sempre mostrem sua captação real e pluma externa,
+  //    inclusive em configurações de pressão negativa ou quando outro exaustor fica mais próximo da frente.
   const streamlines: Array<Array<[number, number]>> = []
-  const traceLine = (sx: number, sy: number, maxSteps = 120) => {
+  const traceLine = (sx: number, sy: number, maxSteps = 120, dirSign: 1 | -1 = 1) => {
     let x = sx
     let y = sy
     const line: Array<[number, number]> = [[x, y]]
@@ -649,15 +864,15 @@ export async function solveAirflowClient(
       const ci = Math.max(0, Math.min(cols - 1, Math.floor(x * cols)))
       const cj = Math.max(0, Math.min(rows - 1, Math.floor(y * rows)))
       if (solid[cj * cols + ci]) break
-      const u1 = bilerp(ux, cols, rows, x * cols - 0.5, y * rows - 0.5)
-      const v1 = bilerp(uy, cols, rows, x * cols - 0.5, y * rows - 0.5)
+      const u1 = bilerp(ux, cols, rows, x * cols - 0.5, y * rows - 0.5) * dirSign
+      const v1 = bilerp(uy, cols, rows, x * cols - 0.5, y * rows - 0.5) * dirSign
       const spd1 = Math.hypot(u1, v1)
       if (spd1 < 0.015) break
       const ds = 0.013
       const mx = Math.max(0.01, Math.min(0.99, x + (u1 / spd1) * ds * 0.5))
       const my = Math.max(0.01, Math.min(0.99, y + (v1 / spd1) * ds * 0.5))
-      const u2 = bilerp(ux, cols, rows, mx * cols - 0.5, my * rows - 0.5)
-      const v2 = bilerp(uy, cols, rows, mx * cols - 0.5, my * rows - 0.5)
+      const u2 = bilerp(ux, cols, rows, mx * cols - 0.5, my * rows - 0.5) * dirSign
+      const v2 = bilerp(uy, cols, rows, mx * cols - 0.5, my * rows - 0.5) * dirSign
       const spd2 = Math.hypot(u2, v2)
       if (spd2 < 0.015) break
       x += (u2 / spd2) * ds
@@ -668,32 +883,54 @@ export async function solveAirflowClient(
       }
       line.push([x, y])
     }
-    if (line.length > 4) streamlines.push(line)
-  }
-
-  for (const fs of fanStencils) {
-    if (!fs.isIntake) continue
-    const offsets = [-0.036, -0.012, 0.012, 0.036]
-    for (const off of offsets) {
-      // Semente começa ~8% FORA do painel mesh para mostrar o ar sendo sugado de fora!
-      let sx = fs.domNx
-      let sy = fs.domNy
-      if (fs.face === 'front') { sx = CASE_X0 - 0.09; sy = fs.domNy + off }
-      else if (fs.face === 'rear') { sx = CASE_X1 + 0.09; sy = fs.domNy + off }
-      else if (fs.face === 'bottom') { sx = fs.domNx + off; sy = CASE_Y0 - 0.09 }
-      else if (fs.face === 'top') { sx = fs.domNx + off; sy = CASE_Y1 + 0.09 }
-      traceLine(sx, sy, 130)
+    if (line.length > 4) {
+      if (dirSign === -1) line.reverse()
+      streamlines.push(line)
     }
   }
 
-  // Streamlines das 1/2/3 fans da GPU (atravessando o mesh direito para fora ou entrando de fora!)
-  if (gpuExhaustMode === 'right-intake' || (gpuExhaustMode === 'right-exhaust' && caseLayout === 'vertical-tower')) {
-    const seeds = gpuFanCount === 1 ? [0.44] : gpuFanCount === 2 ? [0.28, 0.58] : [0.20, 0.44, 0.66]
-    for (const cy of seeds) {
-      for (const off of [-0.02, 0.02]) {
-        const sx = gpuExhaustMode === 'right-intake' ? CASE_X1 + 0.09 : caseToDomainX(0.68)
-        const sy = caseToDomainY(cy + off)
-        traceLine(sx, sy, 90)
+  for (const fs of fanStencils) {
+    if (fs.isIntake) {
+      const offsets = [-0.036, -0.012, 0.012, 0.036]
+      for (const off of offsets) {
+        let sx = fs.domNx
+        let sy = fs.domNy
+        if (fs.face === 'front') { sx = CASE_X0 - 0.09; sy = fs.domNy + off }
+        else if (fs.face === 'rear') { sx = CASE_X1 + 0.09; sy = fs.domNy + off }
+        else if (fs.face === 'bottom') { sx = fs.domNx + off; sy = CASE_Y0 - 0.09 }
+        else if (fs.face === 'top') { sx = fs.domNx + off; sy = CASE_Y1 + 0.09 }
+        traceLine(sx, sy, 130, 1)
+      }
+    } else {
+      // Exaustores: semeia logo fora da parede de exaustão e integra para trás (-1)
+      // para capturar a corrente real que entra no rotor e sai em pluma quente.
+      const offsets = [-0.028, 0, 0.028]
+      for (const off of offsets) {
+        let sx = fs.domNx
+        let sy = fs.domNy
+        if (fs.face === 'rear') { sx = CASE_X1 + 0.07; sy = fs.domNy + off }
+        else if (fs.face === 'top') { sx = fs.domNx + off; sy = CASE_Y1 + 0.07 }
+        else if (fs.face === 'front') { sx = CASE_X0 - 0.07; sy = fs.domNy + off }
+        else if (fs.face === 'bottom') { sx = fs.domNx + off; sy = CASE_Y0 - 0.07 }
+        traceLine(sx, sy, 110, -1)
+      }
+    }
+  }
+
+  // Streamlines individuais para CADA fan marcada da GPU (1ª, 2ª, 3ª) no seu posicionamento exato!
+  for (const gfs of gpuFanStencils) {
+    if (gpuExhaustMode === 'right-intake' || gpuExhaustMode === 'right-exhaust') {
+      for (const off of [-0.018, 0.018]) {
+        const sx = gpuExhaustMode === 'right-intake' ? CASE_X1 + 0.08 : caseToDomainX(0.68)
+        const sy = gfs.fan.domNy + off
+        traceLine(sx, sy, 95, 1)
+      }
+    } else {
+      // Mid-tower (GPU horizontal): cada fan da GPU (1ª, 2ª, 3ª) suga ar de baixo e expele para cima/trás
+      for (const off of [-0.016, 0.016]) {
+        const sx = gfs.fan.domNx + off
+        const sy = Math.max(CASE_Y0 + 0.06, gfs.fan.domNy - 0.045)
+        traceLine(sx, sy, 100, 1)
       }
     }
   }

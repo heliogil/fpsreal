@@ -76,7 +76,7 @@ export default function GameSearchBox() {
               fontSize: 14,
             }}
           />
-          <span className="mono" style={{ fontSize: 11.5, color: 'var(--dim2)' }}>
+          <span style={{ fontSize: 13, color: 'var(--dim)' }}>
             {loading ? 'buscando…' : 'busca nominal sobre todo o catálogo coletado'}
           </span>
         </div>

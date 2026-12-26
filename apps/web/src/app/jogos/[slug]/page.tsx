@@ -118,6 +118,11 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
         <h1 className="disp" style={{ fontSize: 'clamp(28px,4vw,42px)', margin: '0 0 8px', color: 'var(--strong)' }}>
           {game.title}
         </h1>
+        {game.release_date && (
+          <div style={{ fontSize: 13.5, color: 'var(--dim)', marginBottom: 8 }}>
+            Lançamento: <strong className="mono" style={{ color: 'var(--text)' }}>{formatDateBR(game.release_date) !== '—' ? formatDateBR(game.release_date) : game.release_date}</strong>
+          </div>
+        )}
         <p style={{ margin: 0, fontSize: 15.5, color: 'var(--dim)', lineHeight: 1.55, maxWidth: 740 }}>
           {game.editorial.angle || game.short_description}
         </p>

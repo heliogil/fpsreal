@@ -14,7 +14,9 @@ export default function GamePreviewBanner({ sourceMode, editorialPending }: Prop
       className="proof-strip mono"
       style={{
         marginBottom: 20,
-        borderColor: 'var(--warn-b)',
+        padding: '11px 16px',
+        borderRadius: 8,
+        border: '1px solid var(--warn-b)',
         background: 'var(--warn-bg)',
         color: 'var(--warn)',
       }}

@@ -347,8 +347,13 @@ export default function AirflowScene3D({
     const width = el.clientWidth || 680
     const height = fillContainer ? el.clientHeight || 420 : compact ? 320 : 460
 
+    const readStageHex = () =>
+      typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+        ? '#E4ECF5'
+        : '#0B1018'
+
     const scene = new THREE.Scene()
-    scene.background = transparentBgRef.current ? null : new THREE.Color('#0a0c10')
+    scene.background = transparentBgRef.current ? null : new THREE.Color(readStageHex())
 
     const maxDim = Math.max(D, H)
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 60)
@@ -1396,11 +1401,22 @@ export default function AirflowScene3D({
   }, [autoRotate, heroMode])
 
   useEffect(() => {
-    const st = sceneRef.current
-    if (!st) return
-    st.scene.background = transparentBg ? null : new THREE.Color('#0a0c10')
-    st.renderer.setClearColor(0x000000, transparentBg ? 0 : 1)
-    st.renderer.render(st.scene, st.camera)
+    const applyThemeBg = () => {
+      const st = sceneRef.current
+      if (!st) return
+      const bgHex =
+        typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+          ? '#E4ECF5'
+          : '#0B1018'
+      st.scene.background = transparentBg ? null : new THREE.Color(bgHex)
+      st.renderer.setClearColor(0x000000, transparentBg ? 0 : 1)
+      st.renderer.render(st.scene, st.camera)
+    }
+    applyThemeBg()
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+    const obs = new MutationObserver(applyThemeBg)
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => obs.disconnect()
   }, [transparentBg])
 
   // Expõe handle imperativo para o Estúdio de Captura (/captura/airflow)
@@ -1479,7 +1495,7 @@ export default function AirflowScene3D({
     return (
       <div
         className="relative w-full h-full overflow-hidden rounded-2xl"
-        style={{ background: transparentBg ? 'transparent' : '#0a0c10' }}
+        style={{ background: transparentBg ? 'transparent' : 'var(--stage-bg, #0B1018)' }}
       >
         <div
           ref={containerRef}
@@ -1491,11 +1507,11 @@ export default function AirflowScene3D({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border" style={{ borderColor: 'var(--border, #2b2d33)', background: '#0a0c10' }}>
+    <div className="relative overflow-hidden rounded-xl border" style={{ borderColor: 'var(--line)', background: 'var(--stage-bg, #0B1018)' }}>
       {!compact && (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
-          style={{ background: '#111319', borderBottom: '1px solid #222630', color: '#cbd5e1' }}
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+          style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--line)', color: 'var(--text)' }}
         >
           <div className="flex items-center gap-1.5">
             {(['3d', 'side'] as const).map((mode) => (
@@ -1584,7 +1600,7 @@ export default function AirflowScene3D({
         const ref = getNoiseReference(noiseSummary.totalDba)
         return (
           <div
-            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs"
             style={{ background: 'rgba(88, 28, 135, 0.22)', borderTop: '1px solid rgba(192, 132, 252, 0.3)', color: '#e9d5ff' }}
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -1593,13 +1609,13 @@ export default function AirflowScene3D({
               </span>
               <span className="text-[#d8b4fe]">· {ref.everyday}</span>
               {noiseSummary.dominantNoiseSource && (
-                <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}>
+                <span className="rounded px-1.5 py-0.5 text-xs font-semibold" style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}>
                   ★ Maior fonte: {noiseSummary.dominantNoiseSource.label} ({noiseSummary.dominantNoiseSource.dba.toFixed(1)} dBA · {noiseSummary.dominantNoiseSource.sharePct}%)
                 </span>
               )}
             </div>
             {audioEnabled && (
-              <span className="text-[10px] text-[#6ee7b7]">
+              <span className="text-xs text-[#6ee7b7]">
                 🔊 Áudio comparativo ativo (não calibrado em dBA real)
               </span>
             )}
@@ -1608,8 +1624,8 @@ export default function AirflowScene3D({
       })()}
 
       <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
-        style={{ background: '#111318', color: '#9ca3af', borderTop: '1px solid #222630' }}
+        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+        style={{ background: 'var(--bg-1)', color: 'var(--dim)', borderTop: '1px solid var(--line)' }}
       >
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1">
@@ -1622,7 +1638,7 @@ export default function AirflowScene3D({
             <span className="inline-block h-2 w-2 rounded-full" style={{ background: '#ef4444' }} /> Hotspot / Saída
           </span>
           {!compact && (
-            <span className="hidden sm:inline text-[#7c8596]">
+            <span className="hidden sm:inline text-[#9ca3af]">
               {hoveredSlot ? 'Clique para alternar In / Out / Off' : 'Escala 1:100 mm · Arraste para girar'}
             </span>
           )}

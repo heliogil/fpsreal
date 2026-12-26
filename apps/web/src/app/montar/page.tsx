@@ -135,17 +135,13 @@ export default async function MontarPage(props: {
   }
 
   return (
-    <main style={{ maxWidth: 1360, margin: '0 auto', padding: 'clamp(24px,4vw,40px) clamp(16px,4vw,40px)' }}>
+    <main style={{ maxWidth: 1380, margin: '0 auto', padding: 'clamp(28px,4vw,44px) clamp(18px,4vw,48px)' }}>
       <section className="mb-6">
-        <div className="mono text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--accent)' }}>
-          ● system builder 3D + fluxo de ar ao vivo
-        </div>
-        <h1 className="disp" style={{ fontSize: 'clamp(28px,4.4vw,42px)', lineHeight: 1.08, margin: '0 0 10px', color: 'var(--strong)' }}>
+        <h1 className="disp" style={{ fontSize: 'clamp(30px,4.2vw,44px)', lineHeight: 1.05, margin: '0 0 12px', color: 'var(--strong)' }}>
           Monte e personalize seu PC em 3D
         </h1>
-        <p style={{ fontSize: 15.5, lineHeight: 1.6, color: 'var(--dim)', maxWidth: 720, margin: 0 }}>
-          Troque qualquer peça sem sair da página e veja em tempo real o <strong>gabinete em 3D</strong>, o{' '}
-          <strong>fluxo de ar interno</strong>, a compatibilidade, o consumo em watts e o <strong>custo por FPS</strong>.
+        <p style={{ fontSize: 16.5, lineHeight: 1.58, color: 'var(--dim)', maxWidth: '58ch', margin: 0 }}>
+          Troque qualquer peça sem sair da página e veja em tempo real o gabinete em 3D, o fluxo de ar interno, a compatibilidade em milímetros, o consumo em watts e o R$ por FPS.
         </p>
       </section>
 
@@ -158,10 +154,10 @@ export default async function MontarPage(props: {
         caseOptions={caseOptions}
       />
 
-      <p className="text-xs mt-6" style={{ color: 'var(--dim2)', lineHeight: 1.6 }}>
+      <p style={{ fontSize: 14, color: 'var(--dim)', lineHeight: 1.6, marginTop: 28 }}>
         Estimativas de FPS calculadas por média geométrica (Valorant, CS2, Fortnite e GTA V).
         Prefere que o motor escolha tudo pelo seu orçamento? Use o{' '}
-        <a href="/wizard" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Guia rápido (/wizard)</a>.
+        <a href="/wizard" style={{ color: 'var(--accent-2)', textDecoration: 'underline' }}>Guia pelos seus jogos</a>.
       </p>
     </main>
   )

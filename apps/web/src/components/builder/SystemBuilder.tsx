@@ -6,92 +6,27 @@ import type { LiveCaseOption, LiveInterior, LiveProduct } from '@/lib/live-serve
 import GabineteVivoLive from '@/components/interior/GabineteVivoLive'
 import HardwareDetectChip from '@/components/HardwareDetectChip'
 
-export type BuilderOffer = {
-  merchant_id: number
-  price_brl: number
-  url: string
-  affiliate_url: string | null
-  is_available: boolean
-}
+import {
+  SLOTS,
+  RESOLUTIONS,
+  REF_GAMES,
+  geomean,
+  fmtBrl,
+  specStr,
+  specNum,
+  storeLabel,
+  isDemoOffer,
+  formatStoreList,
+  isAwinLink,
+  type BuilderOffer,
+  type BuilderProduct,
+  type SlotKey,
+  type Res,
+  type FpsByGpu,
+  type CompatResult,
+} from './builder-helpers'
 
-export type BuilderProduct = {
-  id: number
-  sku: string
-  name: string
-  category: string
-  brand: string | null
-  specs: Record<string, unknown>
-  cheapest_offer?: BuilderOffer | null
-}
-
-type SlotKey = 'cpu' | 'gpu' | 'motherboard' | 'ram' | 'storage' | 'psu' | 'case' | 'cooler'
-type Res = '1080p' | '1440p' | '4k'
-type FpsByGpu = Record<number, Record<string, number>>
-
-type CompatCheck = { label: string; status: string; message?: string }
-type CompatResult = { errors: string[]; warnings: string[]; checks: CompatCheck[] }
-
-const SLOTS: ReadonlyArray<{ key: SlotKey; label: string; hint: string }> = [
-  { key: 'cpu', label: 'Processador', hint: 'AMD / Intel' },
-  { key: 'gpu', label: 'Placa de vídeo', hint: 'NVIDIA / AMD' },
-  { key: 'motherboard', label: 'Placa-mãe', hint: 'Socket & RAM' },
-  { key: 'ram', label: 'Memória RAM', hint: 'Capacidade & canal' },
-  { key: 'storage', label: 'Armazenamento', hint: 'SSD NVMe' },
-  { key: 'psu', label: 'Fonte', hint: 'Folga de potência' },
-  { key: 'case', label: 'Gabinete', hint: 'Fluxo de ar & folga' },
-  { key: 'cooler', label: 'Cooler', hint: 'Ar ou AIO' },
-]
-
-const RESOLUTIONS: Res[] = ['1080p', '1440p', '4k']
-const REF_GAMES = ['valorant', 'cs2', 'fortnite', 'gta-v']
-
-function geomean(vals: number[]): number | null {
-  const pos = vals.filter((v) => Number.isFinite(v) && v > 0)
-  if (!pos.length) return null
-  return Math.exp(pos.reduce((a, b) => a + Math.log(b), 0) / pos.length)
-}
-
-function fmtBrl(n: number | null | undefined): string {
-  if (n === null || n === undefined || !Number.isFinite(n) || n <= 0) return '—'
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
-
-function specStr(p: BuilderProduct | null | undefined, k: string): string {
-  const v = p?.specs?.[k]
-  return v === undefined || v === null ? '' : String(v).trim()
-}
-
-function specNum(p: BuilderProduct | null | undefined, k: string): number {
-  const v = Number(p?.specs?.[k])
-  return Number.isFinite(v) && v > 0 ? v : 0
-}
-
-function storeLabel(o: BuilderOffer | null | undefined): string {
-  if (!o) return ''
-  const u = (o.url || '').toLowerCase()
-  if (u.includes('kabum')) return 'KaBuM!'
-  if (u.includes('terabyte')) return 'Terabyte'
-  if (u.includes('mercadolivre') || u.includes('mercadolibre') || u.includes('meli')) return 'Mercado Livre'
-  if (u.includes('pichau')) return 'Pichau'
-  if (u.includes('amazon')) return 'Amazon'
-  return 'loja'
-}
-
-function isDemoOffer(o: BuilderOffer | null | undefined): boolean {
-  if (!o) return false
-  const u = (o.url || '').toLowerCase()
-  return !u || u.includes('amostra') || u.includes('example.com')
-}
-
-function formatStoreList(stores: string[]): string {
-  if (stores.length === 0) return ''
-  if (stores.length === 1) return stores[0]
-  return `${stores.slice(0, -1).join(', ')} e ${stores[stores.length - 1]}`
-}
-
-function isAwinLink(o: BuilderOffer | null | undefined): boolean {
-  return Boolean(o?.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
-}
+export type { BuilderOffer, BuilderProduct }
 
 export default function SystemBuilder({
   catalog,
@@ -410,13 +345,36 @@ export default function SystemBuilder({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <HardwareDetectChip
           onUseGpu={(detectedName) => {
-            const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+            const norm = (s: string) =>
+              s
+                .toLowerCase()
+                .replace(/\b(nvidia|amd|intel|geforce|radeon)\b/g, '')
+                .replace(/[^a-z0-9]/g, '')
             const target = norm(detectedName)
-            const hit = catalog.gpu.find((g) => {
-              const gn = norm(g.name)
-              return gn.includes(target) || target.includes(gn)
-            })
-            if (hit) setSel((prev) => ({ ...prev, gpu: hit.id }))
+            const hits = catalog.gpu
+              .filter((g) => {
+                const gn = norm(g.name)
+                return Boolean(target) && (gn.includes(target) || target.includes(gn))
+              })
+              .sort((a, b) => a.name.length - b.name.length)
+            const hit = hits[0]
+            if (hit) {
+              setSel((prev) => ({ ...prev, gpu: hit.id }))
+              return true
+            }
+            // Se a GPU detectada ainda não existe no catálogo (ex.: RX 9060 XT),
+            // avisa honestamente e abre a gaveta de GPUs filtrada pela marca.
+            const low = detectedName.toLowerCase()
+            const guessedBrand = low.includes('rx') || low.includes('radeon')
+              ? 'AMD'
+              : low.includes('rtx') || low.includes('gtx') || low.includes('geforce')
+                ? 'NVIDIA'
+                : low.includes('arc')
+                  ? 'Intel'
+                  : 'all'
+            openDrawer('gpu')
+            if (guessedBrand !== 'all') setDrawerBrand(guessedBrand)
+            return `${detectedName} ainda não está no catálogo de /montar — abrimos as GPUs ${guessedBrand !== 'all' ? guessedBrand : ''} para você escolher a equivalente.`
           }}
         />
         <a
@@ -512,14 +470,41 @@ export default function SystemBuilder({
           </div>
         </div>
 
-        {/* Faixa de prova & confiança exposta (lojas geradas dinamicamente das ofertas ativas) */}
-        <div className="proof-strip mono mt-3">
-          <span>✓ FPS estimado via Tom&apos;s Hardware (anchor+scale) · margem ±15–20%</span>
-          <span>
-            {activeStores.length > 0
-              ? `· Preços ao vivo de ${formatStoreList(activeStores)}`
-              : '· Preços de amostra (sem ofertas ativas no momento)'}
-          </span>
+        {/* Barra visual de carga elétrica + progresso de slots */}
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center" style={{ paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+          <div className="md:col-span-5 flex items-center gap-3">
+            <span className="text-xs" style={{ color: 'var(--dim)' }}>
+              Peças: <strong className="mono" style={{ color: 'var(--strong)' }}>{SLOTS.filter((s) => Boolean(picked[s.key])).length}/8</strong>
+            </span>
+            {wattage.psuW > 0 && wattage.est > 0 && (
+              <div className="flex-1 flex items-center gap-2">
+                <span className="text-xs" style={{ color: 'var(--dim)' }}>Carga PSU</span>
+                <div className="telemetry-track" style={{ flex: 1, height: 5 }}>
+                  <div
+                    className="telemetry-fill"
+                    style={{
+                      width: `${Math.min(100, Math.round((wattage.est / wattage.psuW) * 100))}%`,
+                      background:
+                        (wattage.headroom ?? 0) < 15
+                          ? 'var(--danger)'
+                          : (wattage.headroom ?? 0) < 30
+                            ? 'var(--warn)'
+                            : 'var(--fresh)',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="md:col-span-7 text-xs" style={{ color: 'var(--dim)' }}>
+            <span>Fonte pública: Tom&apos;s Hardware (anchor+scale) · margem ±15–20%</span>
+            <span>
+              {activeStores.length > 0
+                ? ` · Ofertas de ${formatStoreList(activeStores)}`
+                : ' · Preços de amostra'}
+            </span>
+          </div>
         </div>
 
         {/* Checklist expansível de compatibilidade */}
@@ -545,10 +530,8 @@ export default function SystemBuilder({
       <div
         className="xl:col-span-7"
         style={{
-          background: 'var(--bg-1)',
-          border: '1px solid var(--line)',
-          borderRadius: 14,
-          overflow: 'hidden',
+          borderTop: '1px solid var(--line)',
+          borderBottom: '1px solid var(--line)',
         }}
       >
         {SLOTS.map((slot, idx) => {
@@ -560,27 +543,47 @@ export default function SystemBuilder({
           const buyHref = offer ? (offer.affiliate_url || offer.url) : null
           const directHref = offer && isAwinLink(offer) ? offer.url : null
 
+          const rawPrice = p?.cheapest_offer?.is_available && p.cheapest_offer.price_brl > 0 ? p.cheapest_offer.price_brl : 0
+          const sharePct = totalPrice.sum > 0 && rawPrice > 0 ? Math.round((rawPrice / totalPrice.sum) * 100) : 0
+          const isEditingThis = drawerSlot === slot.key
+
           const mainRowContent = (
             <>
-              {/* Col 1: Slot */}
-              <div className="md:col-span-2">
-                <div className="mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
+              {/* Col 1: Slot (sem caixa alta estourando largura) */}
+              <div className="md:col-span-3 min-w-0">
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--strong)' }}>
                   {slot.label}
                 </div>
-                <div className="text-[11px]" style={{ color: 'var(--dim2)' }}>{slot.hint}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--dim)' }}>{slot.hint}</div>
               </div>
 
-              {/* Col 2: Peça + Specs */}
-              <div className="md:col-span-6 min-w-0">
+              {/* Col 2: Peça + Specs + Peso no orçamento */}
+              <div className="md:col-span-5 min-w-0">
                 {p ? (
                   <>
-                    <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{p.name}</div>
+                    <div style={{ fontWeight: 600, fontSize: 15.5, color: 'var(--strong)' }}>{p.name}</div>
                     {summary && (
                       <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim)' }}>{summary}</div>
                     )}
+                    {sharePct > 0 && (
+                      <div className="flex items-center gap-2 mt-1.5" style={{ maxWidth: 220 }}>
+                        <div className="telemetry-track" style={{ height: 4, flex: 1 }}>
+                          <div
+                            className="telemetry-fill"
+                            style={{
+                              width: `${Math.min(100, sharePct)}%`,
+                              background: slot.key === 'gpu' || slot.key === 'cpu' ? 'var(--accent)' : 'var(--dim)',
+                            }}
+                          />
+                        </div>
+                        <span className="mono text-xs" style={{ color: 'var(--dim)' }}>
+                          {sharePct}% do total
+                        </span>
+                      </div>
+                    )}
                   </>
                 ) : (
-                  <div className="text-sm" style={{ color: 'var(--dim2)' }}>Nenhuma peça escolhida</div>
+                  <div className="text-sm" style={{ color: 'var(--dim)' }}>Nenhuma peça escolhida</div>
                 )}
               </div>
 
@@ -612,7 +615,8 @@ export default function SystemBuilder({
               className="flex flex-col md:flex-row md:items-stretch"
               style={{
                 borderTop: idx === 0 ? 'none' : '1px solid var(--line2)',
-                background: p ? 'transparent' : 'var(--bg-0)',
+                background: isEditingThis ? 'var(--accent-soft)' : p ? 'transparent' : 'var(--bg-0)',
+                transition: 'background-color .18s ease',
               }}
             >
               {/* Toda a área da peça + preço vira um CTA clicável de compra */}
@@ -660,11 +664,11 @@ export default function SystemBuilder({
                     href={directHref}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    className="mono text-[10px] whitespace-nowrap"
-                    style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                    className="text-xs whitespace-nowrap"
+                    style={{ color: 'var(--dim)', textDecoration: 'underline' }}
                     title="Use caso seu bloqueador de anúncios bloqueie a rede Awin"
                   >
-                    direto (adblock)
+                    link direto
                   </a>
                 )}
               </div>
@@ -704,19 +708,14 @@ export default function SystemBuilder({
           <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
             {/* Header do drawer */}
             <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
-              <div>
-                <div className="mono text-[11px] uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                  Trocar peça
-                </div>
-                <div className="disp text-lg font-bold" style={{ color: 'var(--strong)' }}>
-                  {SLOTS.find((s) => s.key === drawerSlot)?.label}
-                </div>
+              <div className="disp text-lg font-bold" style={{ color: 'var(--strong)' }}>
+                Trocar {SLOTS.find((s) => s.key === drawerSlot)?.label}
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerSlot(null)}
-                className="mono text-xs px-3 py-1.5 rounded-lg"
-                style={{ cursor: 'pointer', background: 'var(--bg-2)', color: 'var(--dim)', border: '1px solid var(--line)' }}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg"
+                style={{ cursor: 'pointer', background: 'var(--bg-2)', color: 'var(--text)', border: '1px solid var(--line)' }}
               >
                 Fechar ✕
               </button>

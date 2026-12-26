@@ -188,7 +188,7 @@ export default async function BuildDetailPage(props: PageProps) {
       </Link>
 
       {/* header editorial */}
-      <header style={{ margin: '18px 0 26px' }}>
+      <header style={{ margin: '18px 0 18px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, fontWeight: 600, letterSpacing: '.05em', color: 'var(--dim)' }}>
           {souORei && (
             <span style={{ background: 'var(--accent)', color: 'var(--accent-ink)', padding: '3px 10px', borderRadius: 99, letterSpacing: '.06em' }}>♛ O REI</span>
@@ -206,8 +206,32 @@ export default async function BuildDetailPage(props: PageProps) {
         <p style={{ fontSize: 15, color: 'var(--dim)', margin: 0, maxWidth: 560 }}>{build.subtitle}</p>
       </header>
 
+      {/* Barra rápida de navegação interna + abertura direta no Montador 3D */}
+      <nav aria-label="Seções desta build" className="page-jump-bar" style={{ marginBottom: 22 }}>
+        <a href="#visao-geral" className="page-jump-pill">♛ Visão Geral & 3D</a>
+        <a href="#fps-build" className="page-jump-pill">FPS por Jogo ({res})</a>
+        <a href="#pecas-build" className="page-jump-pill">Peças & Ofertas ({slotData.filter((s) => s.product).length})</a>
+        <span style={{ flex: 1 }} />
+        <Link
+          href={`/montar?${Object.entries(components).filter(([, v]) => Boolean(v)).map(([k, v]) => `${k.replace(/_id$/, '')}=${v}`).join('&')}`}
+          className="mono"
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            padding: '6px 12px',
+            borderRadius: 8,
+            border: '1px solid var(--accent-dim)',
+            background: 'var(--accent-soft)',
+            color: 'var(--accent-2)',
+            textDecoration: 'none',
+          }}
+        >
+          Personalizar no Montador 3D →
+        </Link>
+      </nav>
+
       {/* ── grid principal: métricas à esquerda · GABINETE VIVO em destaque à direita ── */}
-      <div className="build-grid" style={{ gap: 'clamp(18px,3vw,30px)', alignItems: 'start' }}>
+      <div id="visao-geral" className="build-grid" style={{ gap: 'clamp(18px,3vw,30px)', alignItems: 'start', scrollMarginTop: 84 }}>
         {/* esquerda */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* NÚMERO-HERÓI + CTA DE OFERTA SEM FRICÇÃO + PROVA ACIMA DA DOBRA */}
@@ -410,47 +434,85 @@ export default async function BuildDetailPage(props: PageProps) {
         </div>
       </div>
 
-      {/* ── FPS estimado ── */}
-      <section style={{ marginTop: 'clamp(28px,4vw,44px)' }}>
+      {/* ── FPS estimado com régua visual + banda de confiança ── */}
+      <section id="fps-build" data-reveal style={{ marginTop: 'clamp(28px,4vw,44px)', scrollMarginTop: 84 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-          <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(20px,2.6vw,26px)', margin: 0, color: 'var(--strong)' }}>FPS estimado</h2>
+          <div>
+            <h2 className="disp" style={{ fontWeight: 700, fontSize: 'clamp(20px,2.6vw,26px)', margin: 0, color: 'var(--strong)' }}>FPS estimado por jogo</h2>
+            <p style={{ fontSize: 12.5, color: 'var(--dim)', margin: '3px 0 0' }}>
+              A barra dourada indica a estimativa central; a faixa translúcida representa a banda de confiança declarada.
+            </p>
+          </div>
           <div style={{ display: 'flex', gap: 8 }} role="group" aria-label="Resolução">
             {VALID_RES.map((r) => (
-              <a key={r} href={`?res=${r}`} className="seg" aria-current={r === res ? 'true' : undefined} style={{ fontSize: 12, padding: '5px 12px', borderRadius: 8, border: `1px solid ${r === res ? 'var(--accent-dim)' : 'var(--line)'}`, color: r === res ? 'var(--accent-2)' : 'var(--dim)', background: r === res ? 'var(--accent-soft)' : 'transparent' }}>
-                {r}
+              <a key={r} href={`?res=${r}`} className="seg mono" aria-current={r === res ? 'true' : undefined} style={{ fontSize: 12, fontWeight: 600, padding: '6px 13px', borderRadius: 8, border: `1px solid ${r === res ? 'var(--accent)' : 'var(--line)'}`, color: r === res ? 'var(--accent-ink)' : 'var(--dim)', background: r === res ? 'var(--accent)' : 'var(--bg-1)' }}>
+                {r.toUpperCase()}
               </a>
             ))}
           </div>
         </div>
         {(() => {
-          // A média do custo/FPS usa estes 4 jogos (lib/metrics) — são os que
-          // decidem. O resto fica a um toque, para quem procura o seu jogo.
           const ref = REFERENCE_GAMES as string[]
           const main = ref.map((g) => fpsEstimates.find((e) => e.game_slug === g)).filter((e): e is (typeof fpsEstimates)[number] => !!e)
           const rest = fpsEstimates.filter((e) => !ref.includes(e.game_slug)).sort((x, y) => gameLabel(x.game_slug).localeCompare(gameLabel(y.game_slug)))
+          const maxScale = Math.max(240, ...fpsEstimates.map((e) => Math.round(e.fps * (1 + e.confidence_band_pct / 100))))
           const row = (e: (typeof fpsEstimates)[number]) => {
             const lo = Math.round(e.fps * (1 - e.confidence_band_pct / 100))
             const hi = Math.round(e.fps * (1 + e.confidence_band_pct / 100))
+            const midPct = Math.max(6, Math.min(100, Math.round((e.fps / maxScale) * 100)))
+            const loPct = Math.max(0, Math.min(100, Math.round((lo / maxScale) * 100)))
+            const bandWidthPct = Math.max(3, Math.min(100 - loPct, Math.round(((hi - lo) / maxScale) * 100)))
+            const hzBadge = e.fps >= 240 ? '240+ Hz' : e.fps >= 144 ? '144+ Hz' : e.fps >= 60 ? '60+ Hz' : '< 60 Hz'
             return (
-              <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '10px 0', borderTop: '1px solid var(--line2)' }}>
-                <span style={{ flex: 1, minWidth: 0, color: 'var(--text)', fontSize: 14.5 }}>{gameLabel(e.game_slug)}</span>
-                <span className="mono" style={{ fontSize: 17, fontWeight: 600, color: 'var(--strong)' }}>{Math.round(e.fps)}</span>
-                <span style={{ fontSize: 12, color: 'var(--dim2)', minWidth: 128, textAlign: 'right' }}>
-                  <span className="mono">{lo}–{hi}</span> fps · {res}
-                </span>
+              <div key={e.id} style={{ padding: '12px 0', borderTop: '1px solid var(--line2)' }} data-bar>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                  <span style={{ flex: 1, minWidth: 140, color: 'var(--strong)', fontWeight: 600, fontSize: 14.5 }}>
+                    {gameLabel(e.game_slug)}
+                  </span>
+                  <span className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 99, border: '1px solid var(--line)', background: 'var(--bg-2)', color: e.fps >= 144 ? 'var(--fresh)' : 'var(--dim)' }}>
+                    {hzBadge}
+                  </span>
+                  <span className="mono" style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)' }}>
+                    {Math.round(e.fps)}
+                  </span>
+                  <span style={{ fontSize: 12, color: 'var(--dim2)', minWidth: 126, textAlign: 'right' }}>
+                    <span className="mono">{lo}–{hi}</span> fps · {res}
+                  </span>
+                </div>
+                <div className="telemetry-track" style={{ height: 7 }}>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      left: `${loPct}%`,
+                      width: `${bandWidthPct}%`,
+                      background: 'rgba(212, 175, 90, 0.25)',
+                      borderRadius: 999,
+                    }}
+                  />
+                  <div
+                    className="telemetry-fill"
+                    style={{
+                      width: `${midPct}%`,
+                      background: e.fps >= 144 ? 'linear-gradient(90deg, var(--accent) 0%, var(--fresh) 100%)' : 'var(--accent)',
+                    }}
+                  />
+                </div>
               </div>
             )
           }
           return (
-            <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, padding: '4px 20px 14px' }}>
+            <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, padding: '6px 20px 14px' }}>
               {fpsEstimates.length === 0 && (
                 <p style={{ padding: 18, textAlign: 'center', color: 'var(--dim)', margin: 0 }}>Sem estimativas para este par CPU+GPU em {res}.</p>
               )}
               {main.map(row)}
               {rest.length > 0 && (
                 <details style={{ borderTop: '1px solid var(--line2)' }}>
-                  <summary data-umami-event="fps-ver-todos" style={{ cursor: 'pointer', padding: '10px 0', fontSize: 13.5, color: 'var(--accent-2)' }}>
-                    ver mais {rest.length} jogos
+                  <summary data-umami-event="fps-ver-todos" style={{ cursor: 'pointer', padding: '11px 0', fontSize: 13.5, fontWeight: 600, color: 'var(--accent-2)' }}>
+                    ver mais {rest.length} jogos do catálogo
                   </summary>
                   {rest.map(row)}
                 </details>
@@ -501,28 +563,30 @@ export default async function BuildDetailPage(props: PageProps) {
             })()}
           </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ borderTop: '1px solid var(--line)' }}>
           {slotData.map(({ slot, label, product, offer }) => {
             if (!product) return null
             const demo = !offer || offer.merchant.name.toLowerCase().includes('amostra')
             const inner = (
               <>
+                <div style={{ minWidth: 140 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--dim)' }}>{label}</div>
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 10, letterSpacing: '.05em', color: 'var(--dim2)', marginBottom: 3 }}>{label.toUpperCase()}</div>
-                  <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--strong)' }}>{product.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: 15.5, color: 'var(--strong)' }}>{product.name}</div>
                   {(() => {
                     const summary = partSpecsSummary(slot, product.specs)
                     return summary ? (
-                      <div className="mono" style={{ fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>{summary}</div>
+                      <div className="mono" style={{ fontSize: 12.5, color: 'var(--dim)', marginTop: 2 }}>{summary}</div>
                     ) : null
                   })()}
                 </div>
                 <div style={{ textAlign: 'right', flex: 'none' }}>
-                  <div className="mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--text)' }}>{offer ? fmtR(offer.price_brl) : '—'}</div>
+                  <div className="mono" style={{ fontSize: 16.5, fontWeight: 700, color: 'var(--strong)' }}>{offer ? fmtR(offer.price_brl) : '—'}</div>
                   {demo ? (
-                    <span style={{ fontSize: 10, color: 'var(--dim2)', border: '1px solid var(--line)', padding: '1px 7px', borderRadius: 99 }}>amostra</span>
+                    <span style={{ fontSize: 12.5, color: 'var(--dim)' }}>preço de amostra</span>
                   ) : (
-                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--accent-2)' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-2)' }}>
                       comprar na {offer!.merchant.name} →
                     </span>
                   )}
@@ -531,7 +595,7 @@ export default async function BuildDetailPage(props: PageProps) {
             )
             if (demo) {
               return (
-                <div key={slot} className="hovcard" style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '14px 18px' }}>
+                <div key={slot} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', borderBottom: '1px solid var(--line)', padding: '15px 4px' }}>
                   {inner}
                 </div>
               )
@@ -541,15 +605,13 @@ export default async function BuildDetailPage(props: PageProps) {
                 key={slot}
                 data-umami-event="lista-comprar"
                 href={`/go/${offer!.id}?utm_source=build&utm_medium=detalhe&utm_campaign=${build.slug}`}
-                className="hovcard"
                 style={{
                   display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 14,
-                  background: 'var(--card)',
-                  border: '1px solid var(--accent-dim)',
-                  borderRadius: 10,
-                  padding: '14px 18px',
+                  gap: '8px 20px',
+                  borderBottom: '1px solid var(--line)',
+                  padding: '15px 4px',
                   textDecoration: 'none',
                   color: 'inherit',
                   cursor: 'pointer',

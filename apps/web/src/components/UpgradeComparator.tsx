@@ -3,147 +3,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { detectGpu, loadMeuPc, saveMeuPc } from '@/lib/gpu-detect'
 
-export type CheapestOffer = {
-  merchant_id: number
-  price_brl: number
-  url: string
-  affiliate_url: string | null
-  is_available: boolean
-}
+import {
+  RESOLUTIONS,
+  GAMES,
+  TABS,
+  REF_DRIVES,
+  REF_RAMS,
+  geomean,
+  fmtBrl,
+  fmtPct,
+  pctColor,
+  specNum,
+  specStr,
+  inferSeqReadRef,
+  parseChannels,
+  matchProductByName,
+  offerHref,
+  directStoreHref,
+  type CheapestOffer,
+  type UpgradeProduct,
+  type FpsByGpu,
+  type TabKey,
+  type Res,
+} from './upgrade-helpers'
 
-export type UpgradeProduct = {
-  id: number
-  sku: string
-  name: string
-  category: string
-  brand: string | null
-  specs: Record<string, unknown>
-  cheapest_offer?: CheapestOffer | null
-}
-
-type FpsByGpu = Record<number, Record<string, number>>
-type TabKey = 'gpu' | 'cpu' | 'storage' | 'ram'
-type Res = '1080p' | '1440p' | '4k'
-
-const RESOLUTIONS: Res[] = ['1080p', '1440p', '4k']
-
-const GAMES: ReadonlyArray<readonly [string, string]> = [
-  ['valorant', 'Valorant'],
-  ['cs2', 'CS2'],
-  ['fortnite', 'Fortnite'],
-  ['gta-v', 'GTA V'],
-  ['cyberpunk-2077', 'Cyberpunk'],
-  ['rdr2', 'RDR2'],
-]
-
-const TABS: ReadonlyArray<{ key: TabKey; label: string; hint: string }> = [
-  { key: 'gpu', label: 'Placa de vídeo', hint: 'FPS + % real' },
-  { key: 'cpu', label: 'Processador', hint: 'FPS + % real' },
-  { key: 'storage', label: 'Drive / SSD', hint: 'Capacidade & classe' },
-  { key: 'ram', label: 'Memória RAM', hint: 'Capacidade & banda' },
-]
-
-// Faixas típicas de leitura sequencial por classe de interface (referência pública,
-// nunca apresentada como medição individual do modelo).
-const REF_DRIVES: ReadonlyArray<{ id: string; label: string; interfaceLabel: string; capacityGb: number; seqReadRef: number }> = [
-  { id: 'ref-hdd', label: 'HD mecânico (SATA 7200 RPM — ref.)', interfaceLabel: 'SATA HDD', capacityGb: 1000, seqReadRef: 150 },
-  { id: 'ref-sata-ssd', label: 'SSD SATA 2.5" 500GB (ref.)', interfaceLabel: 'SATA III SSD', capacityGb: 500, seqReadRef: 550 },
-  { id: 'ref-pcie3', label: 'SSD NVMe PCIe 3.0 500GB (ref.)', interfaceLabel: 'PCIe 3.0 NVMe', capacityGb: 500, seqReadRef: 3000 },
-]
-
-const REF_RAMS: ReadonlyArray<{ id: string; label: string; type: string; capacityGb: number; speedMts: number; channels: number }> = [
-  { id: 'ref-ram-8-s', label: '8GB DDR4-2666 (1x8 single — ref.)', type: 'DDR4', capacityGb: 8, speedMts: 2666, channels: 1 },
-  { id: 'ref-ram-16-s', label: '16GB DDR4-3200 (1x16 single — ref.)', type: 'DDR4', capacityGb: 16, speedMts: 3200, channels: 1 },
-  { id: 'ref-ram-16-d', label: '16GB DDR4-3200 (2x8 dual — ref.)', type: 'DDR4', capacityGb: 16, speedMts: 3200, channels: 2 },
-]
-
-function geomean(values: number[]): number | null {
-  const pos = values.filter((v) => Number.isFinite(v) && v > 0)
-  if (pos.length === 0) return null
-  const sum = pos.reduce((acc, v) => acc + Math.log(v), 0)
-  return Math.exp(sum / pos.length)
-}
-
-function fmtBrl(n: number | null | undefined): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-}
-
-function fmtPct(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return '—'
-  const rounded = Math.round(pct)
-  return `${rounded > 0 ? '+' : ''}${rounded}%`
-}
-
-function pctColor(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return 'var(--dim)'
-  if (pct >= 10) return 'var(--fresh)'
-  if (pct > 0) return 'var(--accent-2)'
-  if (pct === 0) return 'var(--dim)'
-  return 'var(--danger)'
-}
-
-function specNum(p: UpgradeProduct, key: string): number {
-  const v = Number(p.specs?.[key])
-  return Number.isFinite(v) ? v : 0
-}
-
-function specStr(p: UpgradeProduct, key: string): string {
-  const v = p.specs?.[key]
-  return v === undefined || v === null || String(v).trim() === '' ? '—' : String(v)
-}
-
-function inferSeqReadRef(iface: string): number {
-  const s = iface.toLowerCase()
-  if (s.includes('pcie 5')) return 12000
-  if (s.includes('pcie 4')) return 5500
-  if (s.includes('pcie 3') || s.includes('nvme')) return 3000
-  if (s.includes('sata') && s.includes('ssd')) return 550
-  if (s.includes('hdd') || s.includes('hd')) return 150
-  return 550
-}
-
-function parseChannels(layout: string): number {
-  const m = layout.match(/^(\d+)\s*x/i)
-  if (!m) return 1
-  return Math.max(1, Number(m[1]))
-}
-
-function normName(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-function matchProductByName(items: UpgradeProduct[], name: string): UpgradeProduct | null {
-  const t = normName(name)
-  if (!t) return null
-  const hits = items.filter((p) => {
-    const pn = normName(p.name)
-    return pn.includes(t) || t.includes(pn)
-  })
-  hits.sort((a, b) => a.name.length - b.name.length)
-  return hits[0] ?? null
-}
-
-function isDemoOffer(o: CheapestOffer | null | undefined): boolean {
-  if (!o) return false
-  const u = (o.url || '').toLowerCase()
-  return !u || u.includes('amostra') || u.includes('example.com')
-}
-
-function offerHref(p: UpgradeProduct): string | null {
-  const o = p.cheapest_offer
-  if (!o || !o.is_available || isDemoOffer(o)) return null
-  return o.affiliate_url || o.url || null
-}
-
-function directStoreHref(p: UpgradeProduct): string | null {
-  const o = p.cheapest_offer
-  if (!o || !o.is_available || !o.url) return null
-  if (o.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com')) {
-    return o.url
-  }
-  return null
-}
+export type { CheapestOffer, UpgradeProduct }
 
 export default function UpgradeComparator({
   gpus,
@@ -463,8 +347,8 @@ export default function UpgradeComparator({
 
   return (
     <div>
-      {/* Abas de categoria */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6" role="tablist" aria-label="Categoria de upgrade">
+      {/* Abas tipográficas limpas */}
+      <div className="flex flex-wrap gap-6 mb-6" style={{ borderBottom: '1px solid var(--line)' }} role="tablist" aria-label="Categoria de upgrade">
         {TABS.map((t) => {
           const active = tab === t.key
           return (
@@ -478,17 +362,18 @@ export default function UpgradeComparator({
                 setBrandFilter('all')
                 setExpandedId(null)
               }}
-              className="text-left rounded-xl p-3.5 transition-all"
+              className="text-left pb-3 transition-colors"
               style={{
-                background: active ? 'var(--accent-soft)' : 'var(--card)',
-                border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
+                background: 'transparent',
+                border: 0,
+                borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
                 cursor: 'pointer',
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: 14.5, color: active ? 'var(--accent-2)' : 'var(--strong)' }}>
+              <div style={{ fontWeight: active ? 700 : 600, fontSize: 16, color: active ? 'var(--strong)' : 'var(--dim)' }}>
                 {t.label}
               </div>
-              <div className="mono" style={{ fontSize: 11.5, color: 'var(--dim)', marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: 'var(--dim)', marginTop: 2 }}>
                 {t.hint}
               </div>
             </button>
@@ -497,22 +382,22 @@ export default function UpgradeComparator({
       </div>
 
       {/* Painel do Sistema Base */}
-      <section className="card mb-6" style={{ borderColor: 'var(--accent-dim)' }}>
+      <section className="mb-8" style={{ padding: '20px 22px', background: 'var(--bg-1)', border: '1px solid var(--line)', borderRadius: 10 }}>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <div className="mono text-xs uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-              Sistema base (seu PC atual)
-            </div>
-            <div className="text-sm" style={{ color: 'var(--dim)' }}>
-              Tudo abaixo é calculado como ganho relativo (%) em cima destas peças.
+            <h2 className="disp" style={{ fontSize: 18, margin: 0, color: 'var(--strong)' }}>
+              Seu sistema atual
+            </h2>
+            <div style={{ fontSize: 14, color: 'var(--dim)', marginTop: 2 }}>
+              Os ganhos abaixo são calculados em relação a estas peças.
             </div>
           </div>
           {(tab === 'gpu' || tab === 'cpu') && (
             <button
               type="button"
               onClick={handleDetectGpu}
-              className="btn text-xs px-3 py-1.5 rounded-lg"
-              style={{ background: 'var(--panel2)', border: '1px solid var(--line)', color: 'var(--text)' }}
+              className="ts-secondary-btn"
+              style={{ padding: '8px 14px', fontSize: 13.5 }}
             >
               Detectar minha GPU
             </button>
@@ -717,6 +602,66 @@ export default function UpgradeComparator({
       {/* ABA: GPU */}
       {tab === 'gpu' && (
         <section style={{ opacity: loading ? 0.65 : 1, transition: 'opacity .15s' }}>
+          {/* Veredicto rápido de decisão: faixa aberta em 2 colunas sem cards aninhados */}
+          {(() => {
+            const bestValue = [...gpuRows.rows]
+              .filter((r) => r.costPerGain !== null && (r.deltaPct ?? 0) >= 12)
+              .sort((a, b) => (a.costPerGain as number) - (b.costPerGain as number))[0]
+            const biggestJump = gpuRows.rows[0]
+            if (!bestValue && !biggestJump) return null
+            return (
+              <div
+                className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-7"
+                style={{
+                  padding: '18px 0',
+                  borderTop: '1px solid var(--line)',
+                  borderBottom: '1px solid var(--line)',
+                }}
+              >
+                {bestValue && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(bestValue.product.id)}
+                    className="text-left"
+                    style={{ background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-2)', marginBottom: 4 }}>
+                      ♛ Melhor custo por FPS ganho · {res.toUpperCase()}
+                    </div>
+                    <div className="disp" style={{ fontWeight: 700, fontSize: 18, color: 'var(--strong)' }}>
+                      {bestValue.product.name}
+                    </div>
+                    <div className="mono text-xs flex flex-wrap gap-3 mt-1" style={{ color: 'var(--dim)' }}>
+                      <span style={{ color: 'var(--fresh)', fontWeight: 700 }}>{fmtPct(bestValue.deltaPct)}</span>
+                      <span>{fmtBrl(bestValue.costPerGain)} / +1 FPS</span>
+                      <span>{fmtBrl(bestValue.price)}</span>
+                    </div>
+                  </button>
+                )}
+                {biggestJump && (!bestValue || biggestJump.product.id !== bestValue.product.id) && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(biggestJump.product.id)}
+                    className="text-left"
+                    style={{ background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--dim)', marginBottom: 4 }}>
+                      Maior salto bruto de FPS · {res.toUpperCase()}
+                    </div>
+                    <div className="disp" style={{ fontWeight: 700, fontSize: 18, color: 'var(--strong)' }}>
+                      {biggestJump.product.name}
+                    </div>
+                    <div className="mono text-xs flex flex-wrap gap-3 mt-1" style={{ color: 'var(--dim)' }}>
+                      <span style={{ color: 'var(--fresh)', fontWeight: 700 }}>{fmtPct(biggestJump.deltaPct)}</span>
+                      {biggestJump.deltaFps !== null && <span>+{Math.round(biggestJump.deltaFps)} FPS médios</span>}
+                      <span>{fmtBrl(biggestJump.price)}</span>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )
+          })()}
+
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
             <h2 className="text-xl" style={{ color: 'var(--strong)' }}>
               Trocar placa de vídeo <span className="text-sm font-normal" style={{ color: 'var(--dim)' }}>mantendo {baseCpu?.name}</span>
@@ -789,10 +734,10 @@ export default function UpgradeComparator({
                               href={directStoreHref(r.product) as string}
                               target="_blank"
                               rel="noopener noreferrer nofollow"
-                              className="text-[10px]"
-                              style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                              className="text-xs"
+                              style={{ color: 'var(--dim)', textDecoration: 'underline' }}
                             >
-                              direto (adblock)
+                              link direto
                             </a>
                           )}
                         </div>
@@ -905,10 +850,10 @@ export default function UpgradeComparator({
                               href={directStoreHref(r.product) as string}
                               target="_blank"
                               rel="noopener noreferrer nofollow"
-                              className="text-[10px]"
-                              style={{ color: 'var(--dim2)', textDecoration: 'underline' }}
+                              className="text-xs"
+                              style={{ color: 'var(--dim)', textDecoration: 'underline' }}
                             >
-                              direto (adblock)
+                              link direto
                             </a>
                           )}
                         </div>

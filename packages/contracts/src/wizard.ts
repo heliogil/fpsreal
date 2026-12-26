@@ -5,8 +5,7 @@
  * captures user intent and returns up to three ranked builds.
  */
 
-import type { BuildResult } from './repositories.js'
-import type { Resolution, SessionType } from './entities.js'
+import type { BuildResult, Resolution, SessionType } from './entities.js'
 
 /** Ordered step identifiers for the wizard. */
 export type WizardStep = 'budget' | 'games' | 'priority' | 'results'

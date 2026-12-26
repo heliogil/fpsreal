@@ -201,7 +201,7 @@ export default function GabineteVivo({
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
                   {ftOffer.price_brl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                 </span>
-                {ftOffer.demo && <span style={{ fontSize: 10.5, color: 'var(--dim2)' }}>amostra</span>}
+                {ftOffer.demo && <span style={{ fontSize: 12, color: 'var(--dim)' }}>amostra</span>}
                 <span style={{ flex: 1 }} />
                 <a data-umami-event="viewer-peca-oferta" href={`/go/${ftOffer.id}?utm_source=build&utm_medium=viewer`} style={{ fontSize: 12, color: 'var(--accent-2)', whiteSpace: 'nowrap' }}>
                   ver oferta →

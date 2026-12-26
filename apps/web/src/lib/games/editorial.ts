@@ -149,3 +149,101 @@ export function collectGenres(games: GameRecord[]): string[] {
 export function isEditorialReady(meta: { angle: string | null; verdict: string | null }): boolean {
   return Boolean(meta.angle?.trim() || meta.verdict?.trim())
 }
+
+export interface PromoRecommendationScore {
+  score: number
+  tier: 'recomendada' | 'vale_a_pena' | 'comum'
+  label: string | null
+  reasons: string[]
+}
+
+/**
+ * Pontuação transparente e determinística para recomendação de promoções
+ * usando desconto + critérios próprios (avaliação Steam, volume de análises,
+ * Metacritic quando disponível, piso histórico na base e faixa de preço).
+ * Não inventa dados: campos ausentes simplesmente somam 0.
+ */
+export function scoreGamePromo(game: GameRecord): PromoRecommendationScore {
+  let score = 0
+  const reasons: string[] = []
+
+  if (game.discount_pct >= 75) {
+    score += 35
+    reasons.push(`-${game.discount_pct}%`)
+  } else if (game.discount_pct >= 50) {
+    score += 25
+    reasons.push(`-${game.discount_pct}%`)
+  } else if (game.discount_pct >= 30) {
+    score += 15
+    reasons.push(`-${game.discount_pct}%`)
+  } else if (game.discount_pct > 0) {
+    score += 5
+    reasons.push(`-${game.discount_pct}%`)
+  }
+
+  const pct = game.reviews.steam_positive_pct
+  if (pct !== null) {
+    if (pct >= 90) {
+      score += 35
+      reasons.push(`Steam ${pct}%+`)
+    } else if (pct >= 80) {
+      score += 25
+      reasons.push(`Steam ${pct}%+`)
+    } else if (pct >= 70) {
+      score += 15
+      reasons.push(`Steam ${pct}%+`)
+    }
+  }
+
+  const count = game.reviews.steam_review_count
+  if (count !== null) {
+    if (count >= 10000) score += 10
+    else if (count >= 1000) score += 5
+  }
+
+  const mc = game.reviews.metacritic_score
+  if (mc !== null) {
+    if (mc >= 85) {
+      score += 15
+      reasons.push(`MC ${mc}`)
+    } else if (mc >= 75) {
+      score += 10
+      reasons.push(`MC ${mc}`)
+    }
+  }
+
+  if (isAllTimeLow(game.current_price_brl, game.all_time_low_brl)) {
+    score += 15
+    reasons.push('menor na base')
+  }
+
+  if (game.is_br_studio) {
+    score += 5
+    reasons.push('estúdio BR')
+  }
+
+  if (game.current_price_brl > 0 && game.current_price_brl <= 30) {
+    score += 5
+  }
+
+  if (game.discount_pct <= 0) {
+    return { score: 0, tier: 'comum', label: null, reasons }
+  }
+  if (score >= 75) {
+    return { score, tier: 'recomendada', label: 'Recomendada', reasons }
+  }
+  if (score >= 55) {
+    return { score, tier: 'vale_a_pena', label: 'Vale a pena', reasons }
+  }
+  return { score, tier: 'comum', label: null, reasons }
+}
+
+export function getRecommendedPromos(
+  games: GameRecord[],
+): Array<GameRecord & { promo_score: PromoRecommendationScore }> {
+  return games
+    .filter((g) => g.discount_pct > 0 && g.current_price_brl > 0)
+    .map((g) => ({ ...g, promo_score: scoreGamePromo(g) }))
+    .filter((g) => g.promo_score.tier !== 'comum')
+    .sort((a, b) => b.promo_score.score - a.promo_score.score || b.discount_pct - a.discount_pct || a.current_price_brl - b.current_price_brl)
+}

@@ -68,7 +68,8 @@ GPU_POWER_CONNECTOR = {
     "gpu-rtx-5060-ti": "8pin", "gpu-rtx-5060": "8pin", "gpu-rtx-5050": "8pin",
     "gpu-rtx-4090": "12vhpwr", "gpu-rtx-4070-super": "12vhpwr",
     "gpu-rtx-4060-ti": "8pin", "gpu-rtx-4060": "8pin", "gpu-rtx-3060": "8pin",
-    "gpu-rx-9070-xt": "8x2", "gpu-rx-9070-gre": "8x2", "gpu-rx-9050": "8pin",
+    "gpu-rx-9070-xt": "8x2", "gpu-rx-9070-gre": "8x2",
+    "gpu-rx-9060-xt": "8pin", "gpu-rx-9050": "8pin",
     "gpu-rx-7900-xtx": "8x2", "gpu-rx-7800-xt": "8x2", "gpu-rx-7700-xt": "8x2",
     "gpu-rx-7600": "8pin", "gpu-rx-6600": "8pin",
 }
@@ -103,6 +104,10 @@ GPUS = [
     ("gpu-rtx-4060",      "GeForce RTX 4060",           "NVIDIA", 115, 242,  8, "PCIe 4.0",  72, 2.0),
     ("gpu-rtx-3060",      "GeForce RTX 3060 12GB",      "NVIDIA", 170, 242, 12, "PCIe 4.0",  62, 2.0),
     ("gpu-rx-9070-xt",    "Radeon RX 9070 XT",          "AMD",    304, 320, 16, "PCIe 5.0", 157, 3.0),
+    # RX 9060 XT 16GB: AMD official spec 160W TBP, 1x 8-pin, PCIe 5.0 x16, 16GB GDDR6;
+    # 281 mm / 2.2 slots representative triple-fan AIB (matches hardware-dimensions.ts);
+    # fps_1080p_agg=99 aligned to Tom's Hardware 1080p Ultra tier (~6% below RTX 5060 Ti 16GB [105], ~11% above RTX 5060 [89]).
+    ("gpu-rx-9060-xt",    "Radeon RX 9060 XT 16GB",     "AMD",    160, 281, 16, "PCIe 5.0",  99, 2.2),
     ("gpu-rx-7900-xtx",   "Radeon RX 7900 XTX",         "AMD",    355, 287, 24, "PCIe 4.0", 162, 2.5),
     ("gpu-rx-7800-xt",    "Radeon RX 7800 XT",          "AMD",    263, 267, 16, "PCIe 4.0", 118, 2.5),
     ("gpu-rx-7700-xt",    "Radeon RX 7700 XT",          "AMD",    245, 267, 12, "PCIe 4.0", 103, 2.5),

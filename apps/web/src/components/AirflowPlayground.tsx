@@ -170,6 +170,8 @@ export default function AirflowPlayground({
         },
         gpuFanCount,
         psuMode,
+        gpuProfile.alternateSpinning ?? gpuFanCount === 3,
+        gpuProfile.lengthMm,
       )
         .then((res) => {
           if (alive) setField(res)

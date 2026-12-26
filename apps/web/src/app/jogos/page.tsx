@@ -10,6 +10,7 @@ import {
   getAllTimeLowToday,
   getBiggestDropsVsHistory,
   getExpiringWithin48h,
+  getRecommendedPromos,
 } from '@/lib/games/editorial'
 import { CROWNED_BUILD_PROFILES } from '@/lib/games/verdict'
 import GameEditorialCard from '@/components/games/GameEditorialCard'
@@ -36,48 +37,67 @@ export default async function JogosHubPage() {
 
   const games = await getAllGames()
   const sourceMode = games[0]?.source_mode
+  const recommended = getRecommendedPromos(games)
   const atlToday = getAllTimeLowToday(games)
   const drops = getBiggestDropsVsHistory(games)
   const expiring = getExpiringWithin48h(games)
   const genres = collectGenres(games)
 
   return (
-    <main style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(28px,4vw,48px) clamp(16px,4vw,40px)' }}>
+    <main style={{ maxWidth: 1240, margin: '0 auto', padding: 'clamp(28px,4vw,48px) clamp(18px,4vw,48px)' }}>
       <GamePreviewBanner sourceMode={sourceMode} editorialPending={EDITORIAL_CUTS.some((c) => c.editorial_status !== 'curado')} />
 
-      <header style={{ marginBottom: 32 }}>
-        <div className="mono" style={{ fontSize: 12, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--accent-2)', marginBottom: 8 }}>
-          Linha Editorial · Jogos Steam BR
-        </div>
-        <h1 className="disp" style={{ fontSize: 'clamp(28px,4vw,42px)', margin: '0 0 12px', color: 'var(--strong)' }}>
+      <header style={{ marginBottom: 28 }}>
+        <h1 className="disp" style={{ fontSize: 'clamp(30px,4.2vw,46px)', lineHeight: 1.05, margin: '0 0 12px', color: 'var(--strong)' }}>
           Ofertas medidas contra o histórico — e contra o seu PC
         </h1>
-        <p style={{ margin: 0, maxWidth: 720, fontSize: 16, lineHeight: 1.6, color: 'var(--dim)' }}>
-          Não basta dizer &ldquo;-50% na vitrine&rdquo;. Aqui cada oferta mostra o menor preço histórico, o desconto real
-          contra a referência do banco, o preço verdadeiro com DLCs essenciais e se roda nas builds coroadas do Rei.
+        <p style={{ margin: 0, maxWidth: '58ch', fontSize: 16.5, lineHeight: 1.58, color: 'var(--dim)' }}>
+          Não basta dizer &ldquo;-50% na vitrine&rdquo;. Aqui cada oferta mostra o menor preço histórico na base, o desconto real contra a referência, o preço com DLCs essenciais e se roda nas builds coroadas.
         </p>
+
+        {games.length > 0 && (
+          <div
+            data-stagger
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: '14px 28px',
+              marginTop: 24,
+              padding: '16px 0',
+              borderTop: '1px solid var(--line)',
+              borderBottom: '1px solid var(--line)',
+            }}
+          >
+            {[
+              { label: 'Ofertas monitoradas', val: games.length, color: 'var(--strong)' },
+              { label: 'Menor histórico hoje', val: atlToday.length, color: 'var(--fresh)' },
+              { label: 'Expiram em ≤ 48h', val: expiring.length, color: 'var(--warn)' },
+              { label: 'Estúdios brasileiros', val: games.filter((g) => g.is_br_studio).length, color: 'var(--accent-2)' },
+            ].map((stat) => (
+              <div key={stat.label}>
+                <div className="mono" style={{ fontSize: 24, fontWeight: 700, color: stat.color, lineHeight: 1.1 }}>
+                  {stat.val}
+                </div>
+                <div style={{ fontSize: 13.5, color: 'var(--dim)', marginTop: 2 }}>
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </header>
 
       <GameSearchBox />
 
-      {/* Navegação dos cortes editoriais */}
-      <section style={{ marginBottom: 36 }}>
-        <h2 style={{ fontSize: 16, color: 'var(--strong)', margin: '0 0 12px' }}>Cortes editoriais</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+      {/* Cortes editoriais e filtros sem caixas pesadas */}
+      <section style={{ marginBottom: 32 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           {EDITORIAL_CUTS.map((cut) => (
             <Link
               key={cut.slug}
               href={`/jogos/ofertas/${cut.slug}`}
-              className="btn"
-              style={{
-                padding: '9px 14px',
-                borderRadius: 8,
-                border: '1px solid var(--accent-dim)',
-                background: 'var(--accent-soft)',
-                color: 'var(--accent-2)',
-                fontSize: 13,
-                fontWeight: 600,
-              }}
+              className="ts-secondary-btn"
+              style={{ padding: '9px 15px', fontSize: 14 }}
             >
               {cut.title}
             </Link>
@@ -85,45 +105,53 @@ export default async function JogosHubPage() {
         </div>
       </section>
 
-      {/* Recortes por build coroada */}
-      <section style={{ marginBottom: 36 }}>
-        <h2 style={{ fontSize: 16, color: 'var(--strong)', margin: '0 0 12px' }}>
+      {/* Recortes por build coroada em linha aberta */}
+      <section data-reveal style={{ marginBottom: 36 }}>
+        <h2 className="disp" style={{ fontSize: 20, color: 'var(--strong)', margin: '0 0 12px' }}>
           Em promoção que roda na build do Rei
         </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        <div
+          data-stagger
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '12px 28px',
+            padding: '14px 0',
+            borderTop: '1px solid var(--line)',
+            borderBottom: '1px solid var(--line)',
+          }}
+        >
           {CROWNED_BUILD_PROFILES.map((b) => (
             <Link
               key={b.slug}
               href={`/jogos/para-build/${b.slug}`}
-              className="card hovcard"
-              style={{ padding: '14px 16px', color: 'var(--text)' }}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                padding: '6px 0',
+                color: 'var(--text)',
+                textDecoration: 'none',
+              }}
             >
-              <div className="mono" style={{ fontSize: 11, color: 'var(--accent-2)', marginBottom: 4 }}>{b.short_label}</div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--strong)' }}>Build {b.budget_label}</div>
-              <div style={{ fontSize: 12, color: 'var(--dim)', marginTop: 4 }}>{b.gpu_name}</div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-2)' }}>{b.short_label}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--strong)' }}>Build {b.budget_label}</span>
+              <span style={{ fontSize: 13.5, color: 'var(--dim)' }}>{b.gpu_name}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Recortes por faixa de preço e gênero */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20, marginBottom: 40 }}>
-        <div className="card" style={{ padding: '16px 18px' }}>
-          <h2 style={{ fontSize: 15, color: 'var(--strong)', margin: '0 0 10px' }}>Por faixa de preço</h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {/* Faixa de preço e gênero sem cards emoldurados */}
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 28, marginBottom: 42 }}>
+        <div>
+          <h2 className="disp" style={{ fontSize: 17, color: 'var(--strong)', margin: '0 0 10px' }}>Por faixa de preço</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
             {PRICE_RANGES.map((r) => (
               <Link
                 key={r.slug}
                 href={`/jogos/preco/${r.slug}`}
-                className="mono"
-                style={{
-                  padding: '6px 11px',
-                  borderRadius: 999,
-                  border: '1px solid var(--line)',
-                  background: 'var(--bg-2)',
-                  fontSize: 12,
-                  color: 'var(--text)',
-                }}
+                style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}
               >
                 {r.label}
               </Link>
@@ -131,25 +159,17 @@ export default async function JogosHubPage() {
           </div>
         </div>
 
-        <div className="card" style={{ padding: '16px 18px' }}>
-          <h2 style={{ fontSize: 15, color: 'var(--strong)', margin: '0 0 10px' }}>Por gênero</h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <h2 className="disp" style={{ fontSize: 17, color: 'var(--strong)', margin: '0 0 10px' }}>Por gênero</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
             {genres.length === 0 ? (
-              <span style={{ fontSize: 12.5, color: 'var(--dim2)' }}>Aguardando coleta de gêneros (Frente 1).</span>
+              <span style={{ fontSize: 14, color: 'var(--dim)' }}>Aguardando coleta de gêneros (Frente 1).</span>
             ) : (
               genres.map((genre) => (
                 <Link
                   key={genre}
                   href={`/jogos/genero/${encodeURIComponent(genre)}`}
-                  style={{
-                    padding: '6px 11px',
-                    borderRadius: 999,
-                    border: '1px solid var(--line)',
-                    background: 'var(--bg-2)',
-                    fontSize: 12,
-                    color: 'var(--text)',
-                    textTransform: 'capitalize',
-                  }}
+                  style={{ fontSize: 14, fontWeight: 500, color: 'var(--dim)', textTransform: 'capitalize' }}
                 >
                   {genre}
                 </Link>
@@ -160,20 +180,39 @@ export default async function JogosHubPage() {
       </section>
 
       {games.length === 0 ? (
-        <div className="card" style={{ padding: 24 }}>
-          <p style={{ margin: 0, color: 'var(--dim)', fontSize: 14 }}>
-            Nenhum jogo disponível ainda. Esta superfície depende da coleta do Banco de Jogos (Frente 1).
-          </p>
-        </div>
+        <p style={{ color: 'var(--dim)', fontSize: 15 }}>
+          Nenhum jogo disponível ainda. Esta superfície depende da coleta do Banco de Jogos (Frente 1).
+        </p>
       ) : (
         <>
-          {atlToday.length > 0 && (
-            <section style={{ marginBottom: 38 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-                <h2 style={{ fontSize: 20, margin: 0, color: 'var(--strong)' }}>Menor preço histórico do dia</h2>
-                <Link href="/jogos/ofertas/menor-historico-do-dia" style={{ fontSize: 13, color: 'var(--accent-2)' }}>Ver todos →</Link>
+          {recommended.length > 0 && (
+            <section style={{ marginBottom: 48 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 12, marginBottom: 6 }}>
+                <h2 className="disp" style={{ fontSize: 24, margin: 0, color: 'var(--strong)' }}>
+                  Recomendadas pelo Rei
+                </h2>
+                <span style={{ fontSize: 13.5, color: 'var(--dim)' }}>
+                  Desconto real + avaliação Steam + Metacritic + piso da base
+                </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+              <p style={{ margin: '0 0 18px', fontSize: 14.5, color: 'var(--dim)' }}>
+                Promoções ordenadas por critérios próprios e transparentes (sem patrocínio).
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '28px 22px' }}>
+                {recommended.slice(0, 6).map((game) => (
+                  <GameEditorialCard key={`rec-${game.slug}`} game={game} context="hub-recomendadas" />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {atlToday.length > 0 && (
+            <section style={{ marginBottom: 48 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 18 }}>
+                <h2 className="disp" style={{ fontSize: 24, margin: 0, color: 'var(--strong)' }}>Menor preço histórico do dia</h2>
+                <Link href="/jogos/ofertas/menor-historico-do-dia" style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent-2)' }}>Ver todos</Link>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '28px 22px' }}>
                 {atlToday.slice(0, 6).map((game) => (
                   <GameEditorialCard key={game.slug} game={game} context="hub-atl" />
                 ))}
@@ -182,12 +221,12 @@ export default async function JogosHubPage() {
           )}
 
           {drops.length > 0 && (
-            <section style={{ marginBottom: 38 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-                <h2 style={{ fontSize: 20, margin: 0, color: 'var(--strong)' }}>Maiores quedas da semana (real)</h2>
-                <Link href="/jogos/ofertas/maiores-quedas-da-semana" style={{ fontSize: 13, color: 'var(--accent-2)' }}>Ver todos →</Link>
+            <section style={{ marginBottom: 48 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 18 }}>
+                <h2 className="disp" style={{ fontSize: 24, margin: 0, color: 'var(--strong)' }}>Maiores quedas da semana</h2>
+                <Link href="/jogos/ofertas/maiores-quedas-da-semana" style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent-2)' }}>Ver todos</Link>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '28px 22px' }}>
                 {drops.slice(0, 6).map((game) => (
                   <GameEditorialCard
                     key={game.slug}
@@ -201,12 +240,12 @@ export default async function JogosHubPage() {
           )}
 
           {expiring.length > 0 && (
-            <section style={{ marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-                <h2 style={{ fontSize: 20, margin: 0, color: 'var(--strong)' }}>Expiram em até 48h</h2>
-                <Link href="/jogos/ofertas/expiram-em-48h" style={{ fontSize: 13, color: 'var(--accent-2)' }}>Ver todos →</Link>
+            <section style={{ marginBottom: 24 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 18 }}>
+                <h2 className="disp" style={{ fontSize: 24, margin: 0, color: 'var(--strong)' }}>Expiram em até 48h</h2>
+                <Link href="/jogos/ofertas/expiram-em-48h" style={{ fontSize: 14, fontWeight: 600, color: 'var(--accent-2)' }}>Ver todos</Link>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '28px 22px' }}>
                 {expiring.slice(0, 6).map((game) => (
                   <GameEditorialCard key={game.slug} game={game} extraBadge="Expira em ≤ 48h" context="hub-48h" />
                 ))}
