@@ -1,0 +1,34 @@
+{
+  "channels": [
+    {
+      "slug": "mmpromo",
+      "label": "MM PROMO - Hardware e PC Gamer",
+      "enabled": true
+    },
+    {
+      "slug": "peperaiohardware",
+      "label": "PEPERAIO HARDWARE OFERTAS",
+      "enabled": true
+    },
+    {
+      "slug": "cpromos",
+      "label": "Caçadores de Promoções",
+      "enabled": true
+    },
+    {
+      "slug": "wolf_ofertas",
+      "label": "Wolf Ofertas",
+      "enabled": true
+    },
+    {
+      "slug": "puropcofertas",
+      "label": "PuroPC Ofertas",
+      "enabled": true
+    },
+    {
+      "slug": "ImportaHardwareCanal",
+      "label": "ImportaHardwareCanal",
+      "enabled": true
+    }
+  ]
+}

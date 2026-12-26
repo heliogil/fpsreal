@@ -1,0 +1,12 @@
+[Unit]
+Description=Rei do FPS — Radar Telegram (poller stateless de canais publicos)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/radar-telegram
+ExecStart=/usr/bin/python3 /opt/radar-telegram/radar.py run
+TimeoutStartSec=5m
+StandardOutput=journal
+StandardError=journal
