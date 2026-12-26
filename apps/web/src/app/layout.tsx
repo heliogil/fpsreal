@@ -5,6 +5,9 @@ import Script from 'next/script'
 import ThemeToggle from '@/components/ThemeToggle'
 import AdsRuntime, { ConsentLink } from '@/components/ads/AdsRuntime'
 import { adsConfig } from '@/lib/ads'
+import { isGamesVerticalEnabled } from '@/lib/games/config'
+import { isAccountsEnabled } from '@/lib/accounts'
+import { getNavItems } from '@/lib/home-config'
 
 // Analytics próprio (Umami self-hosted na VPS, sem cookies ⇒ sem banner LGPD).
 // O script e o envio passam pelo próprio domínio (nginx /u/ → container), por
@@ -58,6 +61,10 @@ function CrownWordmark() {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // anúncios desligados por padrão: sem ADSENSE_CLIENT no ambiente, nada muda
   const ads = adsConfig()
+  const navItems = getNavItems({
+    gamesEnabled: isGamesVerticalEnabled(),
+    accountsEnabled: isAccountsEnabled(),
+  })
   return (
     <html lang="pt-BR" data-theme="dark" className={`${syne.variable} ${jakarta.variable} ${jbMono.variable}`}>
       <body>
@@ -78,13 +85,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="/" style={{ fontSize: 19 }}>
               <CrownWordmark />
             </a>
-            <nav className="site-nav" style={{ display: 'flex', gap: 18, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
-              <a className="navlink" href="/#challengers" style={{ color: 'inherit' }}>Builds</a>
-              <a className="navlink" href="/montar" style={{ color: 'inherit' }}>Montar PC</a>
-              <a className="navlink" href="/upgrade" style={{ color: 'inherit' }}>Upgrade</a>
-              <a className="navlink" href="/pecas" style={{ color: 'inherit' }}>Peças</a>
-              <a className="navlink" href="/monitor" style={{ color: 'inherit' }}>Monitor ideal</a>
-              <a className="navlink" href="/fonte" style={{ color: 'inherit' }}>Calculadora de fonte</a>
+            <nav className="site-nav" style={{ display: 'flex', gap: 16, alignItems: 'center', fontSize: 13.5, fontWeight: 500, color: 'var(--dim)' }}>
+              {navItems.map((item) => (
+                <a
+                  key={item.href}
+                  className="navlink"
+                  href={item.href}
+                  style={{ color: 'inherit' }}
+                  {...(item.umamiEvent ? { 'data-umami-event': item.umamiEvent } : {})}
+                >
+                  {item.label}
+                </a>
+              ))}
             </nav>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <ThemeToggle />
@@ -114,6 +126,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </strong>
                 <br />
                 <a href="/melhor-pc-gamer" style={{ color: 'inherit', textDecoration: 'underline' }}>PC por orçamento</a>
+                {' · '}
+                <a href="/airflow" style={{ color: 'inherit', textDecoration: 'underline' }}>Simulador de fluxo de ar</a>
+                {' · '}
+                <a href="/vs" style={{ color: 'inherit', textDecoration: 'underline' }}>Comparar GPUs</a>
                 {' · '}
                 <a href="/como-medimos" style={{ color: 'inherit', textDecoration: 'underline' }}>Como medimos o FPS</a>
                 {' · '}

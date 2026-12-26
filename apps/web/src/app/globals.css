@@ -278,18 +278,85 @@ h1, h2, h3, h4 { font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif;
 
 /* ── Home: o gabinete do Rei como protagonista (2026-11-19) ─────────────── */
 .home-hero { grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr); }
-.home-visual { padding-bottom: 28px; }
+.home-visual { display: flex; flex-direction: column; gap: 12px; }
 .home-glow {
-  position: absolute; inset: 6% 4% 14% 4%; pointer-events: none; filter: blur(48px);
+  position: absolute; inset: 4% 2% 20% 2%; pointer-events: none; filter: blur(48px);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
 }
 .home-card {
-  display: block; position: absolute; left: -8px; bottom: -22px; width: min(300px, 64%); z-index: 2;
-  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--accent-dim);
-  background: color-mix(in srgb, var(--card) 84%, transparent); backdrop-filter: blur(10px);
-  box-shadow: var(--shadow); color: var(--text);
+  display: block; position: relative; z-index: 2; width: 100%;
+  padding: 15px 18px; border-radius: 14px; border: 1px solid var(--accent-dim);
+  background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-sm); color: var(--text);
+}
+
+/* ── Home v2: ritmo e acabamento alinhados ao herói 3D (2026-12-26) ─────── */
+.home-section {
+  padding: clamp(36px,5vw,56px) clamp(16px,4vw,40px);
+  border-top: 1px solid var(--line2);
+  scroll-margin-top: 80px;
+}
+.home-section-head {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 12px 20px; flex-wrap: wrap; margin-bottom: 22px;
+}
+.home-eyebrow {
+  font-family: var(--font-mono), 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 600; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--accent-2); margin-bottom: 6px;
+}
+.home-subtitle {
+  font-size: 14.5px; line-height: 1.55; color: var(--dim);
+  margin: 6px 0 0; max-width: 640px;
+}
+.home-panel-card {
+  display: flex; flex-direction: column; gap: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 55%, var(--bg-1)) 0%, var(--bg-1) 100%);
+  border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px 22px; color: var(--text); position: relative;
+}
+.home-panel-card:hover { border-color: var(--accent-dim); }
+.home-panel-card-accent {
+  border-color: var(--accent-dim);
+  box-shadow: var(--shadow-sm);
+}
+.home-tools-primary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.home-tools-secondary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px; margin-top: 14px;
+}
+.home-monitor-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.home-trust-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+.home-pill-fresh {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px;
+  border: 1px solid var(--fresh-b); background: var(--fresh-bg); color: var(--fresh);
+}
+.home-pill-sample {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px;
+  border: 1px solid var(--warn-b); background: var(--warn-bg); color: var(--warn);
+}
+.home-card-cta {
+  margin-top: auto; padding-top: 10px;
+  font-size: 13px; font-weight: 600; color: var(--accent-2);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.home-flagged-box {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--bg-1)) 0%, var(--bg-1) 70%);
+  border: 1px solid var(--accent-dim); border-radius: 16px;
+  padding: clamp(20px,3vw,28px);
 }
 @media (max-width: 720px) {
   .home-hero { grid-template-columns: 1fr; }
-  .home-card { position: static; width: auto; margin-top: 8px; }
+  .home-panel-card { padding: 17px 18px; }
 }
