@@ -64,14 +64,14 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=allow_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
     # Routers — imported here so module-level errors surface as ImportError
     # during app construction rather than at first request.
     from routers import (
-        admin, alerts, builds, clips, compatibility, fps, go, health, interior, melhor, offers, products,
+        accounts, admin, alerts, builds, clips, compatibility, fps, go, health, interior, melhor, offers, products,
         specs, track, upgrade, visuals, vs, wizard,
     )
 
@@ -91,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(visuals.router, prefix="/visuals", tags=["visuals"])
     app.include_router(specs.router, prefix="/specs", tags=["specs"])
     app.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
+    app.include_router(accounts.router, prefix="/accounts", tags=["accounts"])
     app.include_router(clips.router, prefix="/clips", tags=["clips"])
     app.include_router(admin.router, prefix="/admin", tags=["admin"])
 

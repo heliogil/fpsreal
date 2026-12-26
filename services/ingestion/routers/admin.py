@@ -141,6 +141,8 @@ async def admin_overview(
         "ml_affiliate_tag": bool(os.environ.get("ML_AFFILIATE_TAG")),
         "amazon_tag": bool(os.environ.get("AMAZON_ASSOCIATE_TAG")),
         "brevo_email": bool(os.environ.get("BREVO_API_KEY")),
+        "accounts_enabled": os.environ.get("ACCOUNTS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on"),
+        "google_oauth": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
         "adsense": bool(os.environ.get("ADSENSE_CLIENT")),
         "visuals_review": bool(os.environ.get("VISUALS_REVIEW_TOKEN")),
         "umami": bool(os.environ.get("UMAMI_WEBSITE_ID") and os.environ.get("UMAMI_DB_PASSWORD")),
@@ -681,3 +683,110 @@ async def admin_traffic(_: None = Depends(_require_admin)) -> dict:
             pass
 
     return {"umami": umami, "gsc": gsc}
+
+
+@router.get("/community-stats")
+async def admin_community_stats(
+    _: None = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Strictly aggregate & anonymous counters from saved builds and upgrade plans.
+
+    Never exposes user IDs, emails, or individual builds/plans. Safe no-op when
+    Frente 3 tables are not yet migrated.
+    """
+    builds_count = 0
+    plans_active_count = 0
+    gpu_distribution: list[dict] = []
+    cpu_distribution: list[dict] = []
+    top_desired_parts: list[dict] = []
+
+    if await _table_exists(db, "user_builds"):
+        builds_count = int(
+            (
+                await db.execute(
+                    text("SELECT COUNT(*) FROM user_builds WHERE is_primary = true")
+                )
+            ).scalar()
+            or 0
+        )
+
+        async def _dist(slot_key: str) -> list[dict]:
+            rows = (
+                await db.execute(
+                    text(
+                        "SELECT p.sku, p.name, COUNT(*) AS cnt "
+                        "FROM user_builds b "
+                        "JOIN products p ON p.id = (b.components ->> :slot)::int "
+                        "WHERE b.is_primary = true "
+                        "  AND (b.components ->> :slot) ~ '^[0-9]+$' "
+                        "GROUP BY p.sku, p.name "
+                        "ORDER BY cnt DESC, p.name ASC "
+                        "LIMIT 20"
+                    ),
+                    {"slot": slot_key},
+                )
+            ).mappings().all()
+            denom = builds_count if builds_count > 0 else 1
+            return [
+                {
+                    "sku": r["sku"],
+                    "name": r["name"],
+                    "count": int(r["cnt"]),
+                    "pct": round((int(r["cnt"]) / denom) * 100.0, 1),
+                }
+                for r in rows
+            ]
+
+        gpu_distribution = await _dist("gpu_id")
+        cpu_distribution = await _dist("cpu_id")
+
+    if await _table_exists(db, "upgrade_plans"):
+        plans_active_count = int(
+            (
+                await db.execute(
+                    text("SELECT COUNT(*) FROM upgrade_plans WHERE is_active = true")
+                )
+            ).scalar()
+            or 0
+        )
+        prows = (
+            await db.execute(
+                text(
+                    "SELECT p.sku, p.name, p.category, "
+                    "COUNT(*) AS plan_count, "
+                    "ROUND(AVG(pl.target_price_brl)::numeric, 2) AS avg_target, "
+                    "MIN(pl.target_price_brl) AS min_target "
+                    "FROM upgrade_plans pl "
+                    "JOIN products p ON p.id = pl.product_id "
+                    "WHERE pl.is_active = true "
+                    "GROUP BY p.sku, p.name, p.category "
+                    "ORDER BY plan_count DESC, p.name ASC "
+                    "LIMIT 20"
+                )
+            )
+        ).mappings().all()
+        top_desired_parts = [
+            {
+                "sku": r["sku"],
+                "name": r["name"],
+                "category": r["category"],
+                "plan_count": int(r["plan_count"]),
+                "avg_target_price_brl": (
+                    float(r["avg_target"]) if r["avg_target"] is not None else None
+                ),
+                "min_target_price_brl": (
+                    float(r["min_target"]) if r["min_target"] is not None else None
+                ),
+            }
+            for r in prows
+        ]
+
+    return {
+        "anonymous": True,
+        "builds_count": builds_count,
+        "plans_active_count": plans_active_count,
+        "gpu_distribution": gpu_distribution,
+        "cpu_distribution": cpu_distribution,
+        "top_desired_parts": top_desired_parts,
+    }
