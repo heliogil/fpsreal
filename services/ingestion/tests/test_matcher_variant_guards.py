@@ -5,6 +5,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 INGESTION_DIR = Path(__file__).resolve().parents[1]
 if str(INGESTION_DIR) not in sys.path:
     sys.path.insert(0, str(INGESTION_DIR))
@@ -50,6 +52,8 @@ def test_cooler_ak400_rejeita_subvariantes_e_teclado():
 
 def test_radar_load_db_creds_ignora_permission_error(monkeypatch, tmp_path: Path):
     radar_path = INGESTION_DIR.parent / "radar-telegram" / "radar.py"
+    if not radar_path.is_file():
+        pytest.skip("radar-telegram fora do container pcb_api")
     spec = importlib.util.spec_from_file_location("radar_cli", radar_path)
     assert spec and spec.loader
     radar = importlib.util.module_from_spec(spec)
