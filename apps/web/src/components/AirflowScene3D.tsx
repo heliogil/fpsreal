@@ -170,7 +170,7 @@ export default function AirflowScene3D({
     camera: THREE.PerspectiveCamera
     controls: OrbitControls
     fans: Map<FanSlotId, FanVisual>
-    gpuRotors: THREE.Group[]
+    gpuRotors: Array<{ group: THREE.Group; spinDir: 1 | -1 }>
     flowGroup: THREE.Group
     coolerGroup: THREE.Group
     hotspotGroup: THREE.Group
@@ -335,9 +335,10 @@ export default function AirflowScene3D({
     const gpuFanMat = new THREE.MeshStandardMaterial({ color: '#0d0f14', roughness: 0.7 })
     const gpuBladeMat = new THREE.MeshStandardMaterial({ color: '#333b49', metalness: 0.45, roughness: 0.4 })
     const gpuRingMat = new THREE.MeshStandardMaterial({ color: gpuFanColor, emissive: gpuFanColor, emissiveIntensity: 1.0 })
-    const gpuRotors: THREE.Group[] = []
+    const gpuRotors: Array<{ group: THREE.Group; spinDir: 1 | -1 }> = []
+    const useAltSpin = gpuFanCount === 3 && (gpuProfile?.alternateSpinning ?? true)
 
-    const makeGpuRotor = (radius: number) => {
+    const makeGpuRotor = (radius: number, spinDir: 1 | -1 = 1) => {
       const rot = new THREE.Group()
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.28, radius * 0.28, 0.035, 14), gpuBladeMat)
       hub.rotation.x = Math.PI / 2
@@ -348,11 +349,13 @@ export default function AirflowScene3D({
         piv.rotation.z = (b / 7) * Math.PI * 2
         const bl = new THREE.Mesh(bGeo, gpuBladeMat)
         bl.position.y = radius * 0.52
-        bl.rotation.y = 0.45
+        // Pás espelhadas na ventoinha central em Alternate Spinning (WINDFORCE / Axial-tech)
+        // para girar no sentido oposto mantendo o fluxo de ar na mesma direção!
+        bl.rotation.y = 0.45 * spinDir
         piv.add(bl)
         rot.add(piv)
       }
-      gpuRotors.push(rot)
+      gpuRotors.push({ group: rot, spinDir })
       return rot
     }
 
@@ -394,7 +397,7 @@ export default function AirflowScene3D({
       const fanRadius = 42 * MM // Ø84 mm real de cada uma das 3 fans da GPU
       const fanOffsets =
         gpuFanCount === 1 ? [0] : gpuFanCount === 2 ? [-gpuLen * 0.25, gpuLen * 0.25] : [-gpuLen * 0.32, 0, gpuLen * 0.32]
-      for (const dy of fanOffsets) {
+      fanOffsets.forEach((dy, idx) => {
         // Face direita (saída/entrada) + aro visível na face interna (flow-through) + rotor girando!
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(fanRadius, fanRadius, 0.03, 24), gpuFanMat)
         cyl.rotation.z = Math.PI / 2
@@ -412,11 +415,12 @@ export default function AirflowScene3D({
         rInner.position.set(gpuX - gpuThick / 2 - 0.035, gpuY + dy, -0.04)
         caseGroup.add(rInner)
 
-        const rot = makeGpuRotor(fanRadius * 0.9)
+        const spinDir: 1 | -1 = useAltSpin && idx === 1 ? -1 : 1
+        const rot = makeGpuRotor(fanRadius * 0.9, spinDir)
         rot.rotation.y = Math.PI / 2
         rot.position.set(gpuX + gpuThick / 2 + 0.03, gpuY + dy, -0.04)
         caseGroup.add(rot)
-      }
+      })
     } else {
       // Mid-Tower / Micro-ATX / Aquário / Full-Tower
       const shroudH = 92 * MM
@@ -445,7 +449,7 @@ export default function AirflowScene3D({
       const fanRadius = 42 * MM
       const fanOffsets =
         gpuFanCount === 1 ? [0] : gpuFanCount === 2 ? [-gpuLen * 0.25, gpuLen * 0.25] : [-gpuLen * 0.32, 0, gpuLen * 0.32]
-      for (const dx of fanOffsets) {
+      fanOffsets.forEach((dx, idx) => {
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(fanRadius, fanRadius, 0.025, 24), gpuFanMat)
         cyl.position.set(gpuX + dx, gpuY - gpuThick / 2 - 0.01, -0.06)
         caseGroup.add(cyl)
@@ -453,11 +457,12 @@ export default function AirflowScene3D({
         rMesh.rotation.x = Math.PI / 2
         rMesh.position.set(gpuX + dx, gpuY - gpuThick / 2 - 0.025, -0.06)
         caseGroup.add(rMesh)
-        const rot = makeGpuRotor(fanRadius * 0.9)
+        const spinDir: 1 | -1 = useAltSpin && idx === 1 ? -1 : 1
+        const rot = makeGpuRotor(fanRadius * 0.9, spinDir)
         rot.rotation.x = Math.PI / 2
         rot.position.set(gpuX + dx, gpuY - gpuThick / 2 - 0.03, -0.06)
         caseGroup.add(rot)
-      }
+      })
     }
 
     // Indicador de exaustão/entrada lateral da GPU
@@ -718,9 +723,9 @@ export default function AirflowScene3D({
             fv.rotor.rotation.z += dir * (fv.rpm / 220) * dt
           }
         })
-        // Gira todos os 1/2/3 rotores da GPU ao vivo (~1600 RPM em carga)
+        // Gira todos os 1/2/3 rotores da GPU ao vivo (~1600 RPM), respeitando Alternate Spinning na central
         for (const gr of st.gpuRotors) {
-          gr.rotation.z += 7.5 * dt
+          gr.group.rotation.z += gr.spinDir * 7.5 * dt
         }
 
         if (st.particleMesh && st.tracks.length > 0 && curField) {

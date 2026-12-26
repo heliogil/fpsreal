@@ -123,6 +123,7 @@ export async function solveAirflowClient(
   caseDimsMm?: { depthMm: number; heightMm: number; widthMm: number },
   gpuFanCount: GpuFanCount = 3,
   psuMode: PsuAirflowMode = 'isolated',
+  alternateSpinning: boolean = gpuFanCount === 3,
 ): Promise<FlowFieldResult> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
 
@@ -301,7 +302,9 @@ export async function solveAirflowClient(
     }
 
     // Vetor real das 1/2/3 fans da GPU atravessando o mesh direito (para fora ou para dentro!)
-    const gpuJetSpeed = 1.2 + gpuFanCount * 0.48
+    // Alternate Spinning (central invertida com pás espelhadas) reduz cisalhamento entre fans (+4% pressão efetiva)
+    const altSpinBonus = gpuFanCount === 3 && alternateSpinning ? 1.04 : 1.0
+    const gpuJetSpeed = (1.2 + gpuFanCount * 0.48) * altSpinBonus
     const gpuSpan = gpuFanCount === 1 ? 0.24 : gpuFanCount === 2 ? 0.42 : 0.62
 
     if (gpuExhaustMode === 'right-exhaust') {

@@ -112,6 +112,7 @@ function matchGpuProfile(interior: LiveInterior): GpuProfile {
     thicknessMm,
     widthMm: fanCount === 3 ? 128 : 118,
     fanCount,
+    alternateSpinning: fanCount === 3,
     tdpW: Math.max(75, Math.min(575, Math.round(tdp || 180))),
     benchTempC: 65,
     maxSafeC: 83,

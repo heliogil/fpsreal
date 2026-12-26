@@ -8,7 +8,17 @@
  *   chapas externas e painéis frontais) usada no túnel de vento e no 3D em escala 1:100 mm.
  */
 
-import type { CaseLayout, FanSlotId, GpuFanCount } from '@/lib/fan-profiles'
+export type GpuFanCount = 1 | 2 | 3
+export type CaseLayout = 'mid-tower' | 'vertical-tower'
+export type FanSlotId =
+  | 'front-low'
+  | 'front-mid'
+  | 'front-high'
+  | 'rear'
+  | 'top-rear'
+  | 'top-front'
+  | 'bottom-front'
+  | 'bottom-rear'
 
 export interface CaseProfile {
   id: string
@@ -41,6 +51,8 @@ export interface GpuProfile {
   thicknessMm: number
   widthMm: number
   fanCount: GpuFanCount
+  /** Rotação alternada na ventoinha central (WINDFORCE / Axial-tech / Tri Frozr) com pás espelhadas */
+  alternateSpinning?: boolean
   tdpW: number
   /** Temperatura típica de referência em bancada aberta a 24 °C (estimativa pública) */
   benchTempC: number
@@ -357,10 +369,11 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 44,
     widthMm: 118,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 160,
     benchTempC: 62,
     maxSafeC: 85,
-    source: 'Especificação típica RX 9060 XT 3-fan (160 W)',
+    source: 'Especificação Gigabyte WINDFORCE / RX 9060 XT 3-fan (160 W, Alternate Spinning)',
   },
   {
     id: 'rx-9070-xt-3f',
@@ -370,6 +383,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 54,
     widthMm: 132,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 304,
     benchTempC: 69,
     maxSafeC: 86,
@@ -396,6 +410,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 46,
     widthMm: 122,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 180,
     benchTempC: 64,
     maxSafeC: 83,
@@ -409,6 +424,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 50,
     widthMm: 126,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 250,
     benchTempC: 67,
     maxSafeC: 83,
@@ -422,6 +438,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 58,
     widthMm: 136,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 300,
     benchTempC: 68,
     maxSafeC: 83,
@@ -435,6 +452,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 62,
     widthMm: 140,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 360,
     benchTempC: 70,
     maxSafeC: 83,
@@ -448,6 +466,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 50,
     widthMm: 125,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 220,
     benchTempC: 66,
     maxSafeC: 83,
@@ -487,6 +506,7 @@ export const GPU_PROFILES: ReadonlyArray<GpuProfile> = [
     thicknessMm: 50,
     widthMm: 128,
     fanCount: 3,
+    alternateSpinning: true,
     tdpW: 263,
     benchTempC: 68,
     maxSafeC: 86,
