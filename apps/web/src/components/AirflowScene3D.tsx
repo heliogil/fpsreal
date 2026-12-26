@@ -244,17 +244,21 @@ export default function AirflowScene3D({
     controls.dampingFactor = 0.07
     controls.enablePan = !heroMode
     controls.enableZoom = !heroMode
-    controls.autoRotate = autoRotateRef.current
-    controls.autoRotateSpeed = heroMode ? 1.05 : 1.35
+    controls.autoRotate = false
     controls.minDistance = maxDim * 0.85
     controls.maxDistance = maxDim * 3.2
     controls.maxPolarAngle = Math.PI * 0.62
     controls.update()
 
-    // Na capa, pausa a rotação automática no momento em que o usuário arrasta para inspecionar
+    // Pêndulo cinematográfico de 200° (−100° a +100° pelo lado do vidro/frente/GPU, sem mostrar costas fechadas!)
+    let userTookControl = false
+    let swingPhase = 0.34 // começa no ângulo 3/4 clássico
+    const maxSwingRad = (100 * Math.PI) / 180 // ±100° = arco total de 200°
+
+    // Na capa, pausa o pêndulo automático no momento em que o usuário arrasta para inspecionar
     const onControlStart = () => {
       if (heroMode) {
-        controls.autoRotate = false
+        userTookControl = true
       }
     }
     controls.addEventListener('start', onControlStart)
@@ -714,6 +718,17 @@ export default function AirflowScene3D({
       raf = requestAnimationFrame(animate)
       const dt = Math.min(0.05, (now - lastTime) / 1000)
       lastTime = now
+
+      if (autoRotateRef.current && !userTookControl && !pausedRef.current) {
+        swingPhase += dt * 0.42
+        const az = Math.sin(swingPhase) * maxSwingRad
+        const dxCam = camera.position.x - controls.target.x
+        const dzCam = camera.position.z - controls.target.z
+        const horizR = Math.hypot(dxCam, dzCam) || maxDim * 1.65
+        camera.position.x = controls.target.x + Math.sin(az) * horizR
+        camera.position.z = controls.target.z + Math.cos(az) * horizR
+      }
+
       controls.update()
 
       const st = sceneRef.current
@@ -1107,9 +1122,7 @@ export default function AirflowScene3D({
   }, [showGlass, showHeatSlice])
 
   useEffect(() => {
-    const st = sceneRef.current
-    if (!st) return
-    st.controls.autoRotate = autoRotate || heroMode
+    autoRotateRef.current = autoRotate || heroMode
   }, [autoRotate, heroMode])
 
   useEffect(() => {
