@@ -129,12 +129,14 @@ export default function AirflowCaptureStudio({
       slots,
       fan,
       true,
+      24,
       coolerMode,
       gpuExhaustMode,
-      caseProfile.layout,
-      caseProfile,
+      gpuProfile.tdpW,
+      105,
       gpuProfile.fanCount,
-      gpuProfile,
+      'isolated',
+      gpuProfile.benchTempC,
     )
     void solveAirflowClient(
       slots,

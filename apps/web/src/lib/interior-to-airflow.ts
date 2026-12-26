@@ -10,18 +10,18 @@ import type { LiveInterior } from './live-server'
 import {
   CASE_PROFILES,
   GPU_PROFILES,
-  type CaseLayout,
   type CaseProfile,
-  type GpuFanCount,
   type GpuProfile,
 } from './hardware-dimensions'
 import {
   BASE_FAN_SLOTS,
   FAN_PROFILES,
+  type CaseLayout,
   type CoolerMode,
   type FanRole,
   type FanSlotConfig,
   type GpuExhaustMode,
+  type GpuFanCount,
   type PsuAirflowMode,
 } from './fan-profiles'
 

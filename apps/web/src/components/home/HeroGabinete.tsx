@@ -54,12 +54,14 @@ export default function HeroGabinete({ interior }: {
       cfg.slots,
       fan,
       true,
+      24,
       cfg.coolerMode,
       cfg.gpuExhaustMode,
-      cfg.caseLayout,
-      cfg.caseProfile,
+      cfg.gpuTdpW,
+      cfg.cpuTdpW,
       cfg.gpuFanCount,
-      cfg.gpuProfile,
+      cfg.psuAirflowMode,
+      cfg.gpuProfile.benchTempC,
     )
     void solveAirflowClient(
       cfg.slots,
