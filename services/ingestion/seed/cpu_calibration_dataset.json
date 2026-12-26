@@ -1,0 +1,1070 @@
+{
+  "version": "2.0",
+  "generated_at": "2026-12-26",
+  "anchor_cpu": "cpu-r7-9800x3d",
+  "equivalence_tolerance_pct": 5.0,
+  "methodology_rank": [
+    "toms_2026",
+    "computerbase_92391",
+    "techspot_3079",
+    "techspot_3073",
+    "pcgh_2026"
+  ],
+  "grade_policy": {
+    "A": "Razao direta contra a ancora Ryzen 7 9800X3D na propria bancada (FPS real, media geometrica).",
+    "B": "Uma ponte de equivalencia para bancada ancorada OU fonte so-indice com ancora direta (ex.: PCGH).",
+    "C": "Duas pontes de equivalencia. Nunca entra no CPU_CALIBRATION nem no crown (apenas referencia)."
+  },
+  "benches": {
+    "toms_2026": {
+      "name": "Tom's Hardware CPU Benchmarks Hierarchy 2026",
+      "url": "https://www.tomshardware.com/reviews/cpu-hierarchy,4312.html",
+      "date": "2026-08-13",
+      "gpu": "GeForce RTX 5090 FE",
+      "resolution": "1080p",
+      "games_count": 17,
+      "games": null,
+      "mean_type": "geometric",
+      "unit": "relative_pct_hierarchy",
+      "has_anchor": true,
+      "index_only": false,
+      "notes": "Hierarquia atual do Tom's Hardware (somente CPUs com sobreposicao a outra bancada entram no dataset multibancada)."
+    },
+    "computerbase_92391": {
+      "name": "ComputerBase — Gunstige Prozessoren im Test: Gaming-Benchmarks",
+      "url": "https://www.computerbase.de/artikel/prozessoren/cpu-test-amd-intel-50-200-euro.92391/seite-2",
+      "date": "2025-05-08",
+      "gpu": "Nvidia GeForce RTX 5090 FE",
+      "resolution": "720p (CPU-limit)",
+      "games_count": 17,
+      "games": [
+        "Anno 1800",
+        "Avatar",
+        "Avowed",
+        "Baldur's Gate 3",
+        "CP2077 Phantom Liberty",
+        "Cities Skylines II",
+        "Dragon's Dogma 2",
+        "F1 24",
+        "Frostpunk 2",
+        "Ghost of Tsushima",
+        "Homeworld 3",
+        "Horizon Forbidden West",
+        "Marvel's Spider-Man 2",
+        "Outcast A New Beginning",
+        "Senua's Saga: Hellblade II",
+        "Star Wars Outlaws",
+        "Starfield"
+      ],
+      "mean_type": "geometric",
+      "unit": "avg_fps",
+      "has_anchor": true,
+      "index_only": false,
+      "notes": "Media geometrica de 17 jogos em 720p CPU-limit; Intel K com PL1=PL2, RAM oficial com timings apertados (DDR5-4800CL24 em 12600KF/14400F, DDR5-5600CL26 em 9800X3D)."
+    },
+    "techspot_3079": {
+      "name": "TechSpot (Hardware Unboxed) — AMD Zen 3's Second Act (14-Game Average)",
+      "url": "https://www.techspot.com/review/3079-amd-ryzen-am4-5600x-5700x-5800xt-revisit/",
+      "date": "2026-01-13",
+      "gpu": "GeForce RTX 5090",
+      "resolution": "1080p Medium",
+      "games_count": 14,
+      "games": [
+        "Rainbow Six Siege X",
+        "Battlefield 6",
+        "Arc Raiders",
+        "Borderlands 4",
+        "Marvel Rivals",
+        "Horizon Zero Dawn Remastered",
+        "Cyberpunk 2077: Phantom Liberty",
+        "Counter-Strike 2",
+        "Space Marine 2",
+        "The Last of Us Part II Remastered",
+        "Spider-Man 2",
+        "Mafia: The Old Country",
+        "Assetto Corsa Competizione",
+        "Baldur's Gate 3"
+      ],
+      "mean_type": "geometric",
+      "unit": "avg_fps",
+      "has_anchor": false,
+      "index_only": false,
+      "bridge_target_bench": "computerbase_92391",
+      "notes": "Preset 1080p Medium usado para teto de CPU (evita gargalo de GPU em Ultra). Core i5-12400F em [DDR5] (143 FPS) para paridade com demais LGA1700; [DDR4] = 117 FPS registrado nas notas.",
+      "bridge_shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-r5-7500f"
+      ],
+      "bridge_scale_k": 0.00424733,
+      "implied_anchor_value": 235.44
+    },
+    "techspot_3073": {
+      "name": "TechSpot (Hardware Unboxed) — Upgrading During the DRAM Apocalypse (12-Game Average)",
+      "url": "https://www.techspot.com/review/3073-dram-apocalypse-pc-upgrade/",
+      "date": "2025-12-28",
+      "gpu": "Asus ROG Astral GeForce RTX 5090 OC Edition",
+      "resolution": "1080p Medium",
+      "games_count": 12,
+      "games": [
+        "Rainbow Six Siege X",
+        "Marvel Rivals",
+        "Assassin's Creed Shadows",
+        "Horizon Zero Dawn Remastered",
+        "Cyberpunk 2077: Phantom Liberty",
+        "Counter-Strike 2",
+        "Space Marine 2",
+        "The Last of Us Part II Remastered",
+        "Spider-Man 2",
+        "Mafia: The Old Country",
+        "Assetto Corsa Competizione",
+        "Baldur's Gate 3"
+      ],
+      "mean_type": "geometric",
+      "unit": "avg_fps",
+      "has_anchor": false,
+      "index_only": false,
+      "bridge_target_bench": "computerbase_92391",
+      "notes": "Preset 1080p Medium (Driver 581.42 WHQL). Core i5-12400F em [DDR5] (142 FPS); [DDR4] = 118 FPS.",
+      "bridge_shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-i5-14600kf",
+        "cpu-r5-7500f",
+        "cpu-r5-9600x"
+      ],
+      "bridge_scale_k": 0.00417676,
+      "implied_anchor_value": 239.42
+    },
+    "pcgh_2026": {
+      "name": "PC Games Hardware (PCGH) — CPU-Tests 2026: Die Benchmark-Bestenliste",
+      "url": "https://www.pcgameshardware.de/CPU-CPU-154106/Tests/Rangliste-Bestenliste-1143392/2/",
+      "date": "2026-11-26",
+      "gpu": "Zotac GeForce RTX 5090 Solid",
+      "resolution": "720p (1280x720)",
+      "games_count": null,
+      "games": null,
+      "mean_type": "normalized_index_unspecified",
+      "unit": "index_pct",
+      "has_anchor": true,
+      "index_only": true,
+      "notes": "Apenas indice percentual (100,0 = 9950X3D2); lista de jogos em revisao editorial. Pela regra 4, fatores derivados exclusivamente do PCGH recebem grau B."
+    }
+  },
+  "equivalence_pairs": [
+    {
+      "bench_a": "toms_2026",
+      "bench_b": "computerbase_92391",
+      "shared_count": 3,
+      "shared_cpus": [
+        "cpu-i5-14600kf",
+        "cpu-r7-7800x3d",
+        "cpu-r7-9800x3d"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-i5-14600kf": 1.039118,
+        "cpu-r7-7800x3d": 1.01202,
+        "cpu-r7-9800x3d": 1.0
+      },
+      "median_drift": 1.01202,
+      "drift_pct": 1.2,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "toms_2026",
+      "bench_b": "techspot_3073",
+      "shared_count": 1,
+      "shared_cpus": [
+        "cpu-i5-14600kf"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-i5-14600kf": 0.990602
+      },
+      "median_drift": 0.990602,
+      "drift_pct": -0.94,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "toms_2026",
+      "bench_b": "pcgh_2026",
+      "shared_count": 4,
+      "shared_cpus": [
+        "cpu-i5-14600kf",
+        "cpu-i9-13900k",
+        "cpu-r7-7800x3d",
+        "cpu-r7-9800x3d"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-i5-14600kf": 1.003512,
+        "cpu-i9-13900k": 1.037481,
+        "cpu-r7-7800x3d": 0.998672,
+        "cpu-r7-9800x3d": 1.0
+      },
+      "median_drift": 1.001756,
+      "drift_pct": 0.18,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "computerbase_92391",
+      "bench_b": "techspot_3079",
+      "shared_count": 2,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-r5-7500f"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 0.954128,
+        "cpu-r5-7500f": 1.050505
+      },
+      "median_drift": 1.002317,
+      "drift_pct": 0.23,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "computerbase_92391",
+      "bench_b": "techspot_3073",
+      "shared_count": 4,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-i5-14600kf",
+        "cpu-r5-7500f",
+        "cpu-r5-9600x"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 0.938275,
+        "cpu-i5-14600kf": 0.953311,
+        "cpu-r5-7500f": 1.051498,
+        "cpu-r5-9600x": 1.063692
+      },
+      "median_drift": 1.002404,
+      "drift_pct": 0.24,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "computerbase_92391",
+      "bench_b": "pcgh_2026",
+      "shared_count": 12,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-cu5-245k",
+        "cpu-i5-14400f",
+        "cpu-i5-14600kf",
+        "cpu-r5-7500f",
+        "cpu-r5-7600x3d",
+        "cpu-r5-9600x",
+        "cpu-r7-5800x3d",
+        "cpu-r7-7700x",
+        "cpu-r7-7800x3d",
+        "cpu-r7-9700x",
+        "cpu-r7-9800x3d"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 0.953068,
+        "cpu-cu5-245k": 0.91384,
+        "cpu-i5-14400f": 0.982131,
+        "cpu-i5-14600kf": 0.965734,
+        "cpu-r5-7500f": 0.93715,
+        "cpu-r5-7600x3d": 0.95585,
+        "cpu-r5-9600x": 0.975208,
+        "cpu-r7-5800x3d": 0.979733,
+        "cpu-r7-7700x": 0.888475,
+        "cpu-r7-7800x3d": 0.986811,
+        "cpu-r7-9700x": 0.977856,
+        "cpu-r7-9800x3d": 1.0
+      },
+      "median_drift": 0.970471,
+      "drift_pct": -2.95,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "techspot_3079",
+      "bench_b": "techspot_3073",
+      "shared_count": 4,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-i5-12400f",
+        "cpu-r5-5500",
+        "cpu-r5-7500f"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 0.983385,
+        "cpu-i5-12400f": 0.976508,
+        "cpu-r5-5500": 1.017295,
+        "cpu-r5-7500f": 1.000945
+      },
+      "median_drift": 0.992165,
+      "drift_pct": -0.78,
+      "equivalent_within_5pct": true
+    },
+    {
+      "bench_a": "techspot_3079",
+      "bench_b": "pcgh_2026",
+      "shared_count": 3,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-r5-7500f",
+        "cpu-r7-5700x"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 0.998889,
+        "cpu-r5-7500f": 0.892095,
+        "cpu-r7-5700x": 0.866461
+      },
+      "median_drift": 0.892095,
+      "drift_pct": -10.79,
+      "equivalent_within_5pct": false
+    },
+    {
+      "bench_a": "techspot_3073",
+      "bench_b": "pcgh_2026",
+      "shared_count": 4,
+      "shared_cpus": [
+        "cpu-cu5-225f",
+        "cpu-i5-14600kf",
+        "cpu-r5-7500f",
+        "cpu-r5-9600x"
+      ],
+      "per_cpu_ratio_b_over_a": {
+        "cpu-cu5-225f": 1.015766,
+        "cpu-i5-14600kf": 1.013032,
+        "cpu-r5-7500f": 0.891252,
+        "cpu-r5-9600x": 0.916814
+      },
+      "median_drift": 0.964923,
+      "drift_pct": -3.51,
+      "equivalent_within_5pct": true
+    }
+  ],
+  "cpus": {
+    "cpu-cu5-225f": {
+      "raw_by_bench": {
+        "computerbase_92391": 109,
+        "techspot_3079": 154,
+        "techspot_3073": 154,
+        "pcgh_2026": 62.2
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.685535,
+        "techspot_3079": 0.654088,
+        "techspot_3073": 0.64322,
+        "pcgh_2026": 0.653361
+      },
+      "factor_final": 0.69,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": true,
+      "max_divergence_pct": 6.4,
+      "divergence_detail": {
+        "bench_a": "computerbase_92391",
+        "bench_b": "techspot_3073",
+        "ratio_a": 0.6855,
+        "ratio_b_calibrated": 0.6417,
+        "pair_equivalent": true,
+        "divergence_pct": 6.4
+      },
+      "notes": "Divergencia >5% (6.4%) sinalizada; adotada bancada metodologicamente mais forte (computerbase_92391)."
+    },
+    "cpu-cu5-235": {
+      "raw_by_bench": {
+        "computerbase_92391": 119
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.748428
+      },
+      "factor_final": 0.75,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-cu5-245k": {
+      "raw_by_bench": {
+        "computerbase_92391": 123,
+        "pcgh_2026": 67.3
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.773585,
+        "pcgh_2026": 0.706933
+      },
+      "factor_final": 0.77,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": true,
+      "max_divergence_pct": 5.84,
+      "divergence_detail": {
+        "bench_a": "computerbase_92391",
+        "bench_b": "pcgh_2026",
+        "ratio_a": 0.7736,
+        "ratio_b_calibrated": 0.7284,
+        "pair_equivalent": true,
+        "divergence_pct": 5.84
+      },
+      "notes": "Divergencia >5% (5.84%) sinalizada; adotada bancada metodologicamente mais forte (computerbase_92391)."
+    },
+    "cpu-cu5-250k-plus": {
+      "raw_by_bench": {
+        "pcgh_2026": 74.6
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.783613
+      },
+      "factor_final": 0.78,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-cu7-265k": {
+      "raw_by_bench": {
+        "pcgh_2026": 74.4
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.781513
+      },
+      "factor_final": 0.78,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-cu7-270k-plus": {
+      "raw_by_bench": {
+        "pcgh_2026": 81.7
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.858193
+      },
+      "factor_final": 0.86,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-cu9-285k": {
+      "raw_by_bench": {
+        "pcgh_2026": 77.0
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.808824
+      },
+      "factor_final": 0.81,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i3-12100f": {
+      "raw_by_bench": {
+        "computerbase_92391": 80
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.503145
+      },
+      "factor_final": 0.5,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i5-12400f": {
+      "raw_by_bench": {
+        "techspot_3079": 143,
+        "techspot_3073": 142
+      },
+      "ratio_by_bench": {
+        "techspot_3079": 0.607367,
+        "techspot_3073": 0.593099
+      },
+      "factor_final": 0.61,
+      "grade": "B",
+      "source_bench": "techspot_3079",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 1.58,
+      "divergence_detail": null,
+      "notes": "Valores brutos em DDR5 (143 FPS em techspot_3079; 142 FPS em techspot_3073) para paridade de plataforma com 12600KF/14400F/14600KF; em DDR4: 117 FPS (3079) e 118 FPS (3073)."
+    },
+    "cpu-i5-12600kf": {
+      "raw_by_bench": {
+        "computerbase_92391": 100
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.628931
+      },
+      "factor_final": 0.63,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i5-14400f": {
+      "raw_by_bench": {
+        "computerbase_92391": 92,
+        "pcgh_2026": 54.1
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.578616,
+        "pcgh_2026": 0.568277
+      },
+      "factor_final": 0.58,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 1.2,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i5-14600kf": {
+      "raw_by_bench": {
+        "toms_2026": 72.8,
+        "computerbase_92391": 124,
+        "techspot_3073": 178,
+        "pcgh_2026": 71.7
+      },
+      "ratio_by_bench": {
+        "toms_2026": 0.750515,
+        "computerbase_92391": 0.779874,
+        "techspot_3073": 0.743462,
+        "pcgh_2026": 0.753151
+      },
+      "factor_final": 0.75,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 4.99,
+      "divergence_detail": null,
+      "notes": "toms_2026, techspot_3073 e pcgh_2026 testam 14600K (proxy identico sem iGPU); computerbase_92391 testa 14600KF diretamente."
+    },
+    "cpu-i7-12700k": {
+      "raw_by_bench": {
+        "pcgh_2026": 62.5
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.656513
+      },
+      "factor_final": 0.66,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i7-13700k": {
+      "raw_by_bench": {
+        "pcgh_2026": 76.2
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.80042
+      },
+      "factor_final": 0.8,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i9-12900k": {
+      "raw_by_bench": {
+        "pcgh_2026": 64.7
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.679622
+      },
+      "factor_final": 0.68,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i9-13900k": {
+      "raw_by_bench": {
+        "toms_2026": 76.8,
+        "pcgh_2026": 78.2
+      },
+      "ratio_by_bench": {
+        "toms_2026": 0.791753,
+        "pcgh_2026": 0.821429
+      },
+      "factor_final": 0.79,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 3.57,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-i9-14900ks": {
+      "raw_by_bench": {
+        "pcgh_2026": 81.0
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.85084
+      },
+      "factor_final": 0.85,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-5500": {
+      "raw_by_bench": {
+        "techspot_3079": 116,
+        "techspot_3073": 120
+      },
+      "ratio_by_bench": {
+        "techspot_3079": 0.49269,
+        "techspot_3073": 0.501211
+      },
+      "factor_final": 0.49,
+      "grade": "B",
+      "source_bench": "techspot_3079",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 2.53,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-5600": {
+      "raw_by_bench": {
+        "pcgh_2026": 48.8
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.512605
+      },
+      "factor_final": 0.51,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": "CPU ja calibrada em performance_data.py por ponte Tom's Hardware legacy; valor existente preservado sem sobrescrita silenciosa."
+    },
+    "cpu-r5-5600x": {
+      "raw_by_bench": {
+        "techspot_3079": 140
+      },
+      "ratio_by_bench": {
+        "techspot_3079": 0.594626
+      },
+      "factor_final": 0.59,
+      "grade": "B",
+      "source_bench": "techspot_3079",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-7500f": {
+      "raw_by_bench": {
+        "computerbase_92391": 108,
+        "techspot_3079": 168,
+        "techspot_3073": 171,
+        "pcgh_2026": 60.6
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.679245,
+        "techspot_3079": 0.713551,
+        "techspot_3073": 0.714225,
+        "pcgh_2026": 0.636555
+      },
+      "factor_final": 0.68,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": true,
+      "max_divergence_pct": 10.79,
+      "divergence_detail": {
+        "bench_a": "techspot_3079",
+        "bench_b": "pcgh_2026",
+        "ratio_a": 0.7136,
+        "ratio_b_calibrated": 0.6366,
+        "pair_equivalent": false,
+        "divergence_pct": 10.79
+      },
+      "notes": "Divergencia >5% (10.79%) sinalizada; adotada bancada metodologicamente mais forte (computerbase_92391)."
+    },
+    "cpu-r5-7500x3d": {
+      "raw_by_bench": {
+        "pcgh_2026": 72.8
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.764706
+      },
+      "factor_final": 0.76,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-7600": {
+      "raw_by_bench": {
+        "computerbase_92391": 109
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.685535
+      },
+      "factor_final": 0.69,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": "CPU ja calibrada em performance_data.py por ponte Tom's Hardware legacy; valor existente preservado sem sobrescrita silenciosa."
+    },
+    "cpu-r5-7600x": {
+      "raw_by_bench": {
+        "computerbase_92391": 113
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.710692
+      },
+      "factor_final": 0.71,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-7600x3d": {
+      "raw_by_bench": {
+        "computerbase_92391": 130,
+        "pcgh_2026": 74.4
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.81761,
+        "pcgh_2026": 0.781513
+      },
+      "factor_final": 0.82,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 1.51,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-8400f": {
+      "raw_by_bench": {
+        "computerbase_92391": 96
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.603774
+      },
+      "factor_final": 0.6,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r5-9600x": {
+      "raw_by_bench": {
+        "computerbase_92391": 118,
+        "techspot_3073": 189,
+        "pcgh_2026": 68.9
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.742138,
+        "techspot_3073": 0.789407,
+        "pcgh_2026": 0.723739
+      },
+      "factor_final": 0.74,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": true,
+      "max_divergence_pct": 6.11,
+      "divergence_detail": {
+        "bench_a": "computerbase_92391",
+        "bench_b": "techspot_3073",
+        "ratio_a": 0.7421,
+        "ratio_b_calibrated": 0.7875,
+        "pair_equivalent": true,
+        "divergence_pct": 6.11
+      },
+      "notes": "Divergencia >5% (6.11%) sinalizada; adotada bancada metodologicamente mais forte (computerbase_92391)."
+    },
+    "cpu-r7-5700x": {
+      "raw_by_bench": {
+        "techspot_3079": 143,
+        "pcgh_2026": 50.1
+      },
+      "ratio_by_bench": {
+        "techspot_3079": 0.607367,
+        "pcgh_2026": 0.526261
+      },
+      "factor_final": 0.61,
+      "grade": "B",
+      "source_bench": "techspot_3079",
+      "in_cpu_calibration": true,
+      "divergence_flag": true,
+      "max_divergence_pct": 13.35,
+      "divergence_detail": {
+        "bench_a": "techspot_3079",
+        "bench_b": "pcgh_2026",
+        "ratio_a": 0.6074,
+        "ratio_b_calibrated": 0.5263,
+        "pair_equivalent": false,
+        "divergence_pct": 13.35
+      },
+      "notes": "Divergencia >5% (13.35%) sinalizada; adotada bancada metodologicamente mais forte (techspot_3079)."
+    },
+    "cpu-r7-5800x": {
+      "raw_by_bench": {
+        "pcgh_2026": 52.2
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.548319
+      },
+      "factor_final": 0.55,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-5800x3d": {
+      "raw_by_bench": {
+        "computerbase_92391": 112,
+        "pcgh_2026": 65.7
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.704403,
+        "pcgh_2026": 0.690126
+      },
+      "factor_final": 0.7,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.95,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-5800xt": {
+      "raw_by_bench": {
+        "techspot_3079": 146
+      },
+      "ratio_by_bench": {
+        "techspot_3079": 0.620109
+      },
+      "factor_final": 0.62,
+      "grade": "B",
+      "source_bench": "techspot_3079",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-7700x": {
+      "raw_by_bench": {
+        "computerbase_92391": 122,
+        "pcgh_2026": 64.9
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.767296,
+        "pcgh_2026": 0.681723
+      },
+      "factor_final": 0.77,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": false,
+      "divergence_flag": true,
+      "max_divergence_pct": 8.45,
+      "divergence_detail": {
+        "bench_a": "computerbase_92391",
+        "bench_b": "pcgh_2026",
+        "ratio_a": 0.7673,
+        "ratio_b_calibrated": 0.7025,
+        "pair_equivalent": true,
+        "divergence_pct": 8.45
+      },
+      "notes": "Divergencia >5% (8.45%) sinalizada; adotada bancada metodologicamente mais forte (computerbase_92391)."
+    },
+    "cpu-r7-7800x3d": {
+      "raw_by_bench": {
+        "toms_2026": 85.6,
+        "computerbase_92391": 142,
+        "pcgh_2026": 83.9
+      },
+      "ratio_by_bench": {
+        "toms_2026": 0.882474,
+        "computerbase_92391": 0.893082,
+        "pcgh_2026": 0.881303
+      },
+      "factor_final": 0.88,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 1.68,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-9700x": {
+      "raw_by_bench": {
+        "computerbase_92391": 124,
+        "pcgh_2026": 72.6
+      },
+      "ratio_by_bench": {
+        "computerbase_92391": 0.779874,
+        "pcgh_2026": 0.762605
+      },
+      "factor_final": 0.78,
+      "grade": "A",
+      "source_bench": "computerbase_92391",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.76,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-9800x3d": {
+      "raw_by_bench": {
+        "toms_2026": 97.0,
+        "computerbase_92391": 159,
+        "pcgh_2026": 95.2
+      },
+      "ratio_by_bench": {
+        "toms_2026": 1.0,
+        "computerbase_92391": 1.0,
+        "pcgh_2026": 1.0
+      },
+      "factor_final": 1.0,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "in_cpu_calibration": true,
+      "divergence_flag": false,
+      "max_divergence_pct": 3.04,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r7-9850x3d": {
+      "raw_by_bench": {
+        "pcgh_2026": 95.5
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 1.003151
+      },
+      "factor_final": 1.0,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r9-5950x": {
+      "raw_by_bench": {
+        "pcgh_2026": 53.6
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.563025
+      },
+      "factor_final": 0.56,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r9-9950x": {
+      "raw_by_bench": {
+        "pcgh_2026": 75.1
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 0.788866
+      },
+      "factor_final": 0.79,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r9-9950x3d": {
+      "raw_by_bench": {
+        "pcgh_2026": 97.7
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 1.026261
+      },
+      "factor_final": 1.03,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    },
+    "cpu-r9-9950x3d2": {
+      "raw_by_bench": {
+        "pcgh_2026": 100.0
+      },
+      "ratio_by_bench": {
+        "pcgh_2026": 1.05042
+      },
+      "factor_final": 1.05,
+      "grade": "B",
+      "source_bench": "pcgh_2026",
+      "in_cpu_calibration": false,
+      "divergence_flag": false,
+      "max_divergence_pct": 0.0,
+      "divergence_detail": null,
+      "notes": null
+    }
+  }
+}

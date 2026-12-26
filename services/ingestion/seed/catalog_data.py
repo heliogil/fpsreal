@@ -116,9 +116,14 @@ CPUS = [
     ("cpu-r7-7800x3d",   "Ryzen 7 7800X3D",          "AMD",   "AM5",    120,  8, 16, False, "flagship"),
     ("cpu-r7-9700x",     "Ryzen 7 9700X",            "AMD",   "AM5",     65,  8, 16, True,  "high"),
     ("cpu-r5-7600",      "Ryzen 5 7600",             "AMD",   "AM5",     65,  6, 12, True,  "mid"),
+    ("cpu-r7-5700x",     "Ryzen 7 5700X",            "AMD",   "AM4",     65,  8, 16, False, "mid"),
     ("cpu-r5-5600",      "Ryzen 5 5600",             "AMD",   "AM4",     65,  6, 12, False, "budget"),
+    ("cpu-r5-5500",      "Ryzen 5 5500",             "AMD",   "AM4",     65,  6, 12, False, "budget"),
     ("cpu-i5-14600kf",   "Core i5-14600KF",          "Intel", "LGA1700",125, 14, 20, False, "high"),
+    ("cpu-i5-14400f",    "Core i5-14400F",           "Intel", "LGA1700", 65, 10, 16, False, "budget"),
     ("cpu-i5-13400f",    "Core i5-13400F",           "Intel", "LGA1700", 65, 10, 16, False, "budget"),
+    ("cpu-i5-12600kf",   "Core i5-12600KF",          "Intel", "LGA1700",125, 10, 16, False, "mid"),
+    ("cpu-i5-12400f",    "Core i5-12400F",           "Intel", "LGA1700", 65,  6, 12, False, "budget"),
 ]
 
 # height_mm = altura do módulo COM dissipador (fonte: ficha do fabricante).

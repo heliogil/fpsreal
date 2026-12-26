@@ -31,7 +31,7 @@ import urllib.request
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from compat_core import Part, evaluate, has_required_compat_specs, has_unknown_critical_check
-from seed.performance_data import CPU_CALIBRATION
+from seed.performance_data import CPU_CALIBRATION, CPU_CALIBRATION_GRADE
 from tiers import MIN_AIRFLOW, RANK_GAMES, RANK_RESOLUTION, TIERS, Tier
 
 SLOTS = ["cpu", "gpu", "ram", "motherboard", "storage", "psu", "case", "cooler"]
@@ -167,8 +167,8 @@ def is_part_eligible(cat: str, sku: str, specs: Optional[dict]) -> bool:
     """Elegibilidade do SKU para entrar em coroação/builds automáticas."""
     if not has_required_compat_specs(cat, specs):
         return False
-    if cat == "cpu" and sku not in CPU_CALIBRATION:
-        return False  # FPS desta CPU é palpite — não pode ser Rei
+    if cat == "cpu" and (sku not in CPU_CALIBRATION or CPU_CALIBRATION_GRADE.get(sku) not in ("A", "B")):
+        return False  # FPS sem medição grau A/B (palpite ou grau C) — não pode ser Rei
     return True
 
 
@@ -180,6 +180,53 @@ def is_combo_clean(parts: dict, rules: List) -> bool:
             return False
     r = evaluate({k: Part(name=v["name"], specs=v["specs"]) for k, v in parts.items()}, rules)
     return not r["errors"] and not r["warnings"] and not has_unknown_critical_check(r)
+
+
+def make_pair_completer(
+    by_cat: Dict[str, List[dict]],
+    rules: List[_Rule],
+) -> Callable[[dict, dict], Callable[[], Optional[Tuple[float, dict]]]]:
+    """Cria o `completer(cpu, gpu)` compartilhado entre `crown_reis` e `best_by_budget`."""
+    def clean(parts: dict) -> bool:
+        return is_combo_clean(parts, rules)
+
+    plat = [x for x in itertools.product(by_cat["cpu"], by_cat["motherboard"], by_cat["ram"], by_cat["cooler"])
+            if clean(dict(zip(("cpu", "motherboard", "ram", "cooler"), x)))]
+
+    air_cache: Dict[tuple, Optional[float]] = {}
+    memo: Dict[Tuple[int, int], Optional[Tuple[float, dict]]] = {}
+
+    def completer(cpu: dict, gpu: dict) -> Callable[[], Optional[Tuple[float, dict]]]:
+        def complete():
+            k = (cpu["id"], gpu["id"])
+            if k in memo:
+                return memo[k]
+            combos = []
+            for (_, mb, ram, cool), psu, case, ssd in itertools.product(
+                    [p for p in plat if p[0]["id"] == cpu["id"]], by_cat["psu"], by_cat["case"], by_cat["storage"]):
+                parts = {"cpu": cpu, "gpu": gpu, "ram": ram, "motherboard": mb,
+                         "storage": ssd, "psu": psu, "case": case, "cooler": cool}
+                combos.append((sum(p["price"] for p in parts.values()), parts))
+            combos.sort(key=lambda x: x[0])
+            calls, found = 0, None
+            for total, parts in combos:
+                if not clean(parts):
+                    continue
+                key = (cpu["id"], gpu["id"], parts["case"]["id"], parts["cooler"]["id"], parts["psu"]["id"])
+                if key not in air_cache:
+                    if calls >= MAX_AIR_CALLS_PER_PAIR:
+                        break
+                    air_cache[key] = _air(parts)
+                    calls += 1
+                af = air_cache[key]
+                if af is not None and af >= MIN_AIRFLOW:
+                    found = (total, parts)
+                    break
+            memo[k] = found
+            return found
+        return complete
+
+    return completer
 
 
 def _run(apply: bool) -> int:
@@ -219,45 +266,7 @@ def _run(apply: bool) -> int:
     cur.execute("""SELECT rule_type, category_a, attribute_a, operator, category_b, attribute_b,
                           severity, message_template FROM compatibility_rules WHERE is_active""")
     rules = [_Rule(r) for r in cur.fetchall()]
-
-    def clean(parts: dict) -> bool:
-        return is_combo_clean(parts, rules)
-
-    plat = [x for x in itertools.product(by_cat["cpu"], by_cat["motherboard"], by_cat["ram"], by_cat["cooler"])
-            if clean(dict(zip(("cpu", "motherboard", "ram", "cooler"), x)))]
-
-    air_cache: Dict[tuple, Optional[float]] = {}
-    memo: Dict[Tuple[int, int], Optional[Tuple[float, dict]]] = {}
-
-    def completer(cpu: dict, gpu: dict) -> Callable[[], Optional[Tuple[float, dict]]]:
-        def complete():
-            k = (cpu["id"], gpu["id"])
-            if k in memo:
-                return memo[k]
-            combos = []
-            for (_, mb, ram, cool), psu, case, ssd in itertools.product(
-                    [p for p in plat if p[0]["id"] == cpu["id"]], by_cat["psu"], by_cat["case"], by_cat["storage"]):
-                parts = {"cpu": cpu, "gpu": gpu, "ram": ram, "motherboard": mb,
-                         "storage": ssd, "psu": psu, "case": case, "cooler": cool}
-                combos.append((sum(p["price"] for p in parts.values()), parts))
-            combos.sort(key=lambda x: x[0])
-            calls, found = 0, None
-            for total, parts in combos:
-                if not clean(parts):
-                    continue
-                key = (cpu["id"], gpu["id"], parts["case"]["id"], parts["cooler"]["id"], parts["psu"]["id"])
-                if key not in air_cache:
-                    if calls >= MAX_AIR_CALLS_PER_PAIR:
-                        break
-                    air_cache[key] = _air(parts)
-                    calls += 1
-                af = air_cache[key]
-                if af is not None and af >= MIN_AIRFLOW:
-                    found = (total, parts)
-                    break
-            memo[k] = found
-            return found
-        return complete
+    completer = make_pair_completer(by_cat, rules)
 
     pairs = [(a, completer(c, g)) for c in by_cat["cpu"] for g in by_cat["gpu"]
              if (a := avg(c["id"], g["id"])) is not None]

@@ -34,6 +34,8 @@ of precision.
 from __future__ import annotations
 
 from datetime import date
+import json
+from pathlib import Path
 
 from .catalog_data import GPUS, CPUS
 
@@ -114,10 +116,10 @@ CPU_PERF_SOURCE_URL = "https://www.tomshardware.com/reviews/cpu-hierarchy,4312.h
 # Direct per-CPU overrides, calibrated 2026-08-13 against Tom's Hardware's own
 # CPU Benchmarks Hierarchy 2026 (Gaming CPU Benchmarks Rankings — RTX 5090 FE,
 # 17-game 1080p geomean, every CPU on ONE fixed GPU: the CPU-side mirror of
-# the GPU-hierarchy calibration, same publisher/methodology discipline).
-# Falls back to CPU_TIER_FACTOR for any sku not listed here (no real data or
-# no safe proxy found — cpu-r7-9700x and cpu-i5-13400f aren't on either of
-# Tom's Hardware's CPU tables at all).
+# the GPU-hierarchy calibration, same publisher/methodology discipline) and
+# expanded 2026-12-26 with the multibench dataset (seed/cpu_calibration_dataset.json).
+# Falls back to CPU_TIER_FACTOR for any sku not listed here (e.g. cpu-i5-13400f,
+# absent from all audited benches, stays excluded from the crown).
 #
 # cpu-r7-9800x3d/cpu-r7-7800x3d are read straight off that table (97.0% /
 # 85.6%), normalized so 9800X3D=1.00 — consistent with fps_1080p_agg's own
@@ -176,7 +178,87 @@ CPU_CALIBRATION = {
         "reading.",
         -1,
     ),
+    # --- Dataset próprio multibancada v2.0 (2026-12-26, seed/cpu_calibration_dataset.json) ---
+    # Regras: normalização interna pela âncora Ryzen 7 9800X3D na própria bancada;
+    # equivalência medida por mediana das razões-entre-razões (±5%); somente graus A e B
+    # entram em CPU_CALIBRATION e no crown (grau C fica apenas como referência no dataset).
+    "cpu-i5-12600kf": (
+        0.63,
+        "[Grau A] Dataset multibancada v2.0 — ComputerBase 92391/seite-2 (2025-05-08, "
+        "RTX 5090 FE, 720p, média geométrica 17 jogos): razão direta 100 / 159 FPS vs "
+        "âncora Ryzen 7 9800X3D na própria bancada (deriva ComputerBase↔Tom's +1,20%, equivalente).",
+        -4,
+    ),
+    "cpu-i5-14400f": (
+        0.58,
+        "[Grau A] Dataset multibancada v2.0 — ComputerBase 92391/seite-2 (2025-05-08, "
+        "RTX 5090 FE, 720p, média geométrica 17 jogos): razão direta 92 / 159 FPS vs "
+        "âncora Ryzen 7 9800X3D na própria bancada (cross-check PCGH: 0,57, diff 1,8%).",
+        -4,
+    ),
+    "cpu-r7-9700x": (
+        0.78,
+        "[Grau A] Dataset multibancada v2.0 — ComputerBase 92391/seite-2 (2025-05-08, "
+        "RTX 5090 FE, 720p, média geométrica 17 jogos): razão direta 124 / 159 FPS vs "
+        "âncora Ryzen 7 9800X3D na própria bancada (cross-check PCGH: 0,76, diff 2,2%).",
+        -4,
+    ),
+    "cpu-r5-5500": (
+        0.49,
+        "[Grau B] Dataset multibancada v2.0 — TechSpot/HUB review/3079 (2026-01-13, "
+        "RTX 5090, 1080p Medium, média geométrica 14 jogos): 116 FPS via 1 ponte de "
+        "equivalência para ComputerBase 92391 (k=0,0042474, âncora implícita 235,44 FPS; "
+        "cross-check TechSpot 3073: 0,50, diff 1,7%).",
+        -2,
+    ),
+    "cpu-i5-12400f": (
+        0.61,
+        "[Grau B] Dataset multibancada v2.0 — TechSpot/HUB review/3079 (2026-01-13, "
+        "RTX 5090, 1080p Medium, média geométrica 14 jogos): 143 FPS [DDR5] via 1 ponte de "
+        "equivalência para ComputerBase 92391 (paridade DDR5 com LGA1700; cross-check "
+        "TechSpot 3073: 0,59, diff 2,4%; [DDR4]=117 FPS registrado no dataset).",
+        -2,
+    ),
+    "cpu-r7-5700x": (
+        0.61,
+        "[Grau B] Dataset multibancada v2.0 — TechSpot/HUB review/3079 (2026-01-13, "
+        "RTX 5090, 1080p Medium, média geométrica 14 jogos): 143 FPS via 1 ponte de "
+        "equivalência para ComputerBase 92391 (divergência >5% vs PCGH 0,53 sinalizada "
+        "no dataset; prevalece TechSpot 3079 por força metodológica).",
+        -2,
+    ),
 }
+
+# Grau de confiança por SKU calibrado (somente A e B podem coroar; C nunca entra).
+CPU_CALIBRATION_GRADE: dict[str, str] = {
+    "cpu-r7-9800x3d": "A",
+    "cpu-r7-7800x3d": "A",
+    "cpu-i5-14600kf": "A",
+    "cpu-r5-7600":    "B",
+    "cpu-r5-5600":    "B",
+    "cpu-i5-12600kf": "A",
+    "cpu-i5-14400f":  "A",
+    "cpu-r7-9700x":   "A",
+    "cpu-r5-5500":    "B",
+    "cpu-i5-12400f":  "B",
+    "cpu-r7-5700x":   "B",
+}
+
+def _load_multibench_source_urls() -> dict[str, str]:
+    """Deriva as URLs de fonte das CPUs multibancada a partir do dataset JSON
+    (evita duplicar URLs manualmente entre o JSON e performance_data.py)."""
+    ds_path = Path(__file__).resolve().parent / "cpu_calibration_dataset.json"
+    ds = json.loads(ds_path.read_text(encoding="utf-8"))
+    benches = ds["benches"]
+    toms_legacy = {"cpu-r7-9800x3d", "cpu-r7-7800x3d", "cpu-i5-14600kf", "cpu-r5-7600", "cpu-r5-5600"}
+    return {
+        sku: benches[rec["source_bench"]]["url"]
+        for sku, rec in ds["cpus"].items()
+        if sku in CPU_CALIBRATION and sku not in toms_legacy
+    }
+
+
+CPU_CALIBRATION_SOURCE_URL: dict[str, str] = _load_multibench_source_urls()
 
 # Every CPU in the catalog gets FPS rows (scaled by its tier factor), so any
 # build's CPU has real estimates — no tier-mapping hack downstream.
@@ -360,7 +442,8 @@ def _cpu_factor_and_sources(cpu_sku: str, tier: str) -> tuple[float, list[str], 
     calibration over the tier heuristic when one exists."""
     if cpu_sku in CPU_CALIBRATION:
         factor, note, band_delta = CPU_CALIBRATION[cpu_sku]
-        return factor, [CPU_PERF_SOURCE_URL, note], band_delta
+        src_url = CPU_CALIBRATION_SOURCE_URL.get(cpu_sku, CPU_PERF_SOURCE_URL)
+        return factor, [src_url, note], band_delta
     return (
         CPU_TIER_FACTOR[tier],
         ["per-CPU-tier factor: heuristic prior pending real-data calibration"],

@@ -103,9 +103,9 @@ export default function ComoMedimosPage() {
         </h2>
         <p className="text-sm text-secondary">
           <strong style={{ color: 'var(--text)' }}>Versão do método:</strong>{' '}
-          <span className="num-mono">v1.0</span> ·{' '}
+          <span className="num-mono">v1.1</span> ·{' '}
           <strong style={{ color: 'var(--text)' }}>Última atualização desta página:</strong>{' '}
-          <span className="num-mono">21/12/2026</span> ·{' '}
+          <span className="num-mono">26/12/2026</span> ·{' '}
           <strong style={{ color: 'var(--text)' }}>Edição dos dados:</strong> dezembro de 2026
           (recalculada diariamente; os valores exibidos são os do dia do acesso).
         </p>
@@ -121,9 +121,23 @@ export default function ComoMedimosPage() {
               teste de Valorant em Unreal Engine 5 da ComputerBase.
             </li>
             <li>
-              <strong className="num-mono">dez/2026</strong> — Página passa a exibir versão, data e
+              <strong className="num-mono">21/12/2026</strong> — Página passa a exibir versão, data e
               changelog; tabela-resumo de custo por FPS por faixa publicada nesta página; fontes
               primárias linkadas inline.
+            </li>
+            <li>
+              <strong className="num-mono">26/12/2026 (v1.1)</strong> — Estreia do{' '}
+              <strong>dataset próprio de calibração multibancada de CPUs</strong>: como nenhuma
+              bancada pública única testa todos os processadores populares juntos, passamos a
+              normalizar cada CPU pela mesma âncora (Ryzen 7 9800X3D) dentro da própria bancada
+              (Tom&apos;s Hardware, ComputerBase, TechSpot/Hardware Unboxed e PCGH) e calibrar a
+              equivalência entre bancadas pelas CPUs em comum (tolerância de ±5%). Cada fator ganha
+              um grau de confiança — <strong>A</strong> (medição direta contra a âncora),{' '}
+              <strong>B</strong> (uma ponte de equivalência ou índice ancorado) e{' '}
+              <strong>C</strong> (duas pontes, apenas referência) — e a regra é dura:{' '}
+              <strong>processador grau C nunca coroa</strong>. Entram calibrados (A/B) os modelos
+              Ryzen 5 5500, Ryzen 7 5700X, Ryzen 7 9700X, Core i5-12400F, Core i5-12600KF e Core
+              i5-14400F.
             </li>
           </ul>
         </div>
@@ -201,16 +215,36 @@ export default function ComoMedimosPage() {
             na fonte de cada número.
           </li>
           <li>
-            <strong>CPU:</strong> 5 dos 7 processadores calibrados no{' '}
+            <strong>CPU:</strong> 11 dos 12 processadores do catálogo calibrados no nosso{' '}
+            <strong>dataset multibancada</strong> ancorado no Ryzen 7 9800X3D (
             <a
               href="https://www.tomshardware.com/reviews/cpu-hierarchy,4312.html"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: 'var(--accent)', textDecoration: 'underline' }}
             >
-              CPU Benchmarks Hierarchy 2026 do Tom&apos;s Hardware
+              Tom&apos;s Hardware
             </a>
-            ; os outros 2 por aproximação documentada.
+            ,{' '}
+            <a
+              href="https://www.computerbase.de/artikel/prozessoren/cpu-test-amd-intel-50-200-euro.92391/seite-2"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'var(--accent)', textDecoration: 'underline' }}
+            >
+              ComputerBase
+            </a>{' '}
+            e{' '}
+            <a
+              href="https://www.techspot.com/review/3079-amd-ryzen-am4-5600x-5700x-5800xt-revisit/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'var(--accent)', textDecoration: 'underline' }}
+            >
+              TechSpot/Hardware Unboxed
+            </a>
+            , com equivalência medida entre bancadas e graus A/B; grau C não coroa). O único
+            restante sem medição pública nas bancadas auditadas segue fora da coroação.
           </li>
         </ul>
         <p className="mt-3">
@@ -317,8 +351,9 @@ export default function ComoMedimosPage() {
         <p className="text-secondary">
           Da calibração de 13 jogos: 6 têm medição real nas fontes primárias (5 nos gráficos por
           jogo do Tom&apos;s Hardware + Valorant na ComputerBase) e 7 usam fator estimado, marcado
-          na fonte de cada número. Dos 7 processadores do catálogo calibrado, 5 vêm do CPU
-          Benchmarks Hierarchy do Tom&apos;s Hardware e 2 de aproximação documentada.
+          na fonte de cada número. Dos 12 processadores do catálogo, 11 têm fator calibrado (grau A
+          ou B) no dataset multibancada ancorado no Ryzen 7 9800X3D, e 1 segue sem medição fora da
+          coroação.
         </p>
         <div className="overflow-x-auto" style={{ border: '1px solid var(--line)', borderRadius: 10 }}>
           <table className="w-full text-sm text-left border-collapse">
