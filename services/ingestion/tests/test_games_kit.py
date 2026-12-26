@@ -337,3 +337,88 @@ def test_cli_machine_ready_commands(tmp_path: Path, capsys):
     assert games_cli_main(["--state", str(state), "--db", str(db_path), "gate-report"]) == 0
     gate = json.loads(capsys.readouterr().out)
     assert "universe_v1_games" in gate and "storage" in gate
+
+
+def test_discover_reprices_stale_active_games_and_persists_state(tmp_path: Path, capsys, monkeypatch):
+    """Regressao dos Alertas 1 e 2 (26/12/2026):
+    1. Jogos ativos fora das listas de descoberta devem ser reprecificados (mais antigos primeiro).
+    2. `discover` deve persistir `games_kit_state.json` via SourceStateStore.
+    """
+    state_path = tmp_path / "games_kit_state.json"
+    db_path = tmp_path / "games.sqlite3"
+    db = GamesCatalogStore(db_path)
+    try:
+        db.upsert_game(appid=999, name="Dropped Out Game", in_universe_v1=True, universe_source="steam_specials")
+        db.record_price_snapshot(
+            appid=999, region="br", currency="BRL",
+            price_initial_brl=100.0, price_final_brl=80.0, discount_pct=20,
+            fetched_at=dt.datetime(2026, 12, 26, 3, 0, tzinfo=dt.timezone.utc),
+        )
+    finally:
+        db.close()
+
+    reprice_calls: list[list[int]] = []
+
+    class _FakeSteamAdapter:
+        requests_count = 0
+        errors_count = 0
+
+        def discover_search_page(self, **kwargs):
+            return [], 0, None
+
+        def discover_most_played(self):
+            return [], None
+
+        def fetch_browse_items_batch(self, appids):
+            reprice_calls.append(list(appids))
+            self.requests_count += 1
+            return (
+                [{
+                    "appid": 999,
+                    "slug": "dropped-out-game",
+                    "name": "Dropped Out Game",
+                    "developers": [],
+                    "publishers": [],
+                    "release_date_text": None,
+                    "release_date": None,
+                    "app_type": "game",
+                    "is_free": False,
+                    "price": {
+                        "region": "br",
+                        "currency": "BRL",
+                        "price_initial_brl": 100.0,
+                        "price_final_brl": 75.0,
+                        "discount_pct": 25,
+                        "is_free": False,
+                        "is_on_sale": True,
+                    },
+                    "editions": [],
+                    "review": None,
+                }],
+                [],
+                None,
+            )
+
+    monkeypatch.setattr("games_kit.cli.SteamSourceAdapter", _FakeSteamAdapter)
+    rc = games_cli_main([
+        "--state", str(state_path),
+        "--db", str(db_path),
+        "discover",
+        "--specials-pages", "1",
+        "--top-sellers-pages", "1",
+        "--reprice-limit", "50",
+    ])
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    assert out["reprice_candidates_total"] == 1
+    assert out["reprice_updated"] == 1
+    assert out["reprice_remaining_rotation"] == 0
+    assert reprice_calls == [[999]]
+
+    # Alerta 2: state JSON deve existir e registrar steam ok
+    assert state_path.is_file()
+    saved_state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert saved_state["adapters"]["steam"]["last_status"] == "ok"
+    assert saved_state["adapters"]["steam"]["last_method"] == "discover_br"
+    assert saved_state["adapters"]["steam"]["last_ok_at"] is not None

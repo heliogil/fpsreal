@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from source_kit.contract import SourceStateStore
+from source_kit.types import utc_now_iso
 
 try:
     from .backfill_lows import (
@@ -52,6 +53,86 @@ def _emit(payload: dict[str, Any], exit_code: int = 0) -> int:
     return exit_code
 
 
+def _record_adapter_run(
+    state: SourceStateStore,
+    slug: str,
+    *,
+    ok: bool,
+    method: str,
+    error_detail: str | None = None,
+) -> None:
+    st = state._ensure_adapter(slug)
+    now_iso = utc_now_iso()
+    st["last_check_at"] = now_iso
+    st["last_method"] = method
+    if ok:
+        st["last_status"] = "ok"
+        st["last_ok_at"] = now_iso
+        st["consecutive_failures"] = 0
+    else:
+        st["last_status"] = "degraded"
+        st["consecutive_failures"] = int(st.get("consecutive_failures") or 0) + 1
+        state.emit_alert(slug, "coleta_com_erros", error_detail or f"Erros em {method}")
+    state.save()
+
+
+def _ingest_browse_batch(
+    adapter: SteamSourceAdapter,
+    db: GamesCatalogStore,
+    appids: list[int],
+    *,
+    batch_size: int,
+    universe_source: str | None,
+    errors: list[str],
+    err_prefix: str,
+) -> tuple[int, int, set[int]]:
+    updated = 0
+    violations = 0
+    seen: set[int] = set()
+    for i in range(0, len(appids), max(1, batch_size)):
+        batch = appids[i : i + max(1, batch_size)]
+        items, viols, berr = adapter.fetch_browse_items_batch(batch)
+        if berr:
+            errors.append(f"{err_prefix}_{i}:{berr}")
+            continue
+        violations += len(viols)
+        for item in items:
+            db.upsert_game(
+                appid=item["appid"],
+                name=item["name"],
+                slug=item["slug"],
+                developers=item["developers"],
+                publishers=item["publishers"],
+                release_date_text=item["release_date_text"],
+                release_date=item["release_date"],
+                app_type=item["app_type"],
+                is_free=item["is_free"],
+                in_universe_v1=True,
+                universe_source=universe_source,
+            )
+            if item["price"]:
+                p = item["price"]
+                db.record_price_snapshot(
+                    appid=item["appid"],
+                    store_slug="steam",
+                    region=p["region"],
+                    currency=p["currency"],
+                    price_initial_brl=p["price_initial_brl"],
+                    price_final_brl=p["price_final_brl"],
+                    discount_pct=p["discount_pct"],
+                    is_free=p["is_free"],
+                    is_on_sale=p["is_on_sale"],
+                    source_method="istore_browse_br",
+                )
+            if item["editions"]:
+                db.replace_editions(item["appid"], "steam", item["editions"])
+            if item["review"]:
+                db.upsert_review(item["appid"], **item["review"])
+            seen.add(item["appid"])
+            updated += 1
+    return updated, violations, seen
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="games_kit", description="CLI machine-ready do banco de jogos do Rei do FPS")
     parser.add_argument("--state", default=str(DEFAULT_STATE), help="Arquivo JSON de estado do source_kit")
@@ -77,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     p_disc.add_argument("--specials-pages", type=int, default=5, help="Paginas de 100 jogos em promocao")
     p_disc.add_argument("--top-sellers-pages", type=int, default=5, help="Paginas de 100 mais vendidos")
     p_disc.add_argument("--batch-size", type=int, default=50, help="Tamanho do lote IStoreBrowseService")
+    p_disc.add_argument("--reprice-limit", type=int, default=500, help="Limite por ciclo para reprecificar ativos fora das listas")
 
     p_enrich = sub.add_parser("enrich", help="Enriquece jogos com appdetails (requisitos, edicoes, DLCs, Metacritic)")
     p_enrich.add_argument("--limit", type=int, default=50)
@@ -258,49 +340,49 @@ def main(argv: list[str] | None = None) -> int:
             if err:
                 errors.append(f"most_played:{err}")
             missing_mp = [aid for aid in most_played if aid not in discovered_ids]
-            browse_updated = 0
-            violations = 0
-            for i in range(0, len(missing_mp), max(1, args.batch_size)):
-                batch = missing_mp[i : i + max(1, args.batch_size)]
-                items, viols, berr = adapter.fetch_browse_items_batch(batch)
-                if berr:
-                    errors.append(f"browse_batch_{i}:{berr}")
-                    continue
-                violations += len(viols)
-                for item in items:
-                    db.upsert_game(
-                        appid=item["appid"],
-                        name=item["name"],
-                        slug=item["slug"],
-                        developers=item["developers"],
-                        publishers=item["publishers"],
-                        release_date_text=item["release_date_text"],
-                        release_date=item["release_date"],
-                        app_type=item["app_type"],
-                        is_free=item["is_free"],
-                        in_universe_v1=True,
-                        universe_source="steam_mostplayed",
-                    )
-                    if item["price"]:
-                        p = item["price"]
-                        db.record_price_snapshot(
-                            appid=item["appid"],
-                            store_slug="steam",
-                            region=p["region"],
-                            currency=p["currency"],
-                            price_initial_brl=p["price_initial_brl"],
-                            price_final_brl=p["price_final_brl"],
-                            discount_pct=p["discount_pct"],
-                            is_free=p["is_free"],
-                            is_on_sale=p["is_on_sale"],
-                            source_method="istore_browse_br",
-                        )
-                    if item["editions"]:
-                        db.replace_editions(item["appid"], "steam", item["editions"])
-                    if item["review"]:
-                        db.upsert_review(item["appid"], **item["review"])
-                    discovered_ids.add(item["appid"])
-                    browse_updated += 1
+            browse_updated, violations, mp_seen = _ingest_browse_batch(
+                adapter, db, missing_mp,
+                batch_size=args.batch_size,
+                universe_source="steam_mostplayed",
+                errors=errors,
+                err_prefix="browse_batch",
+            )
+            discovered_ids.update(mp_seen)
+
+            # Reprecifica todo o universo ativo que ficou fora das listas de descoberta neste ciclo
+            # (mais antigos primeiro — evita buraco silencioso se crescer acima de --reprice-limit).
+            reprice_candidates: list[int] = []
+            reprice_updated = 0
+            if args.reprice_limit > 0:
+                stale_rows = db.conn.execute(
+                    """
+                    SELECT appid FROM games
+                    WHERE in_universe_v1 = 1 AND is_active = 1
+                    ORDER BY COALESCE(last_priced_at, '') ASC
+                    """
+                ).fetchall()
+                reprice_candidates = [
+                    int(r["appid"]) for r in stale_rows if int(r["appid"]) not in discovered_ids
+                ]
+                reprice_slice = reprice_candidates[: args.reprice_limit]
+                r_upd, r_viol, r_seen = _ingest_browse_batch(
+                    adapter, db, reprice_slice,
+                    batch_size=args.batch_size,
+                    universe_source=None,
+                    errors=errors,
+                    err_prefix="reprice_batch",
+                )
+                reprice_updated = r_upd
+                violations += r_viol
+                discovered_ids.update(r_seen)
+
+            _record_adapter_run(
+                state,
+                "steam",
+                ok=len(errors) == 0,
+                method="discover_br",
+                error_detail="; ".join(errors[:3]) if errors else None,
+            )
 
             return _emit({
                 "ok": len(errors) == 0,
@@ -310,6 +392,9 @@ def main(argv: list[str] | None = None) -> int:
                 "unique_appids_ingested": len(discovered_ids),
                 "priced_from_search": priced_from_search,
                 "browse_batch_updated": browse_updated,
+                "reprice_candidates_total": len(reprice_candidates),
+                "reprice_updated": reprice_updated,
+                "reprice_remaining_rotation": max(0, len(reprice_candidates) - reprice_updated),
                 "currency_violations_rejected": violations,
                 "requests_made": adapter.requests_count,
                 "errors": errors,
@@ -387,8 +472,15 @@ def main(argv: list[str] | None = None) -> int:
                         source_endpoint="appdetails_br",
                     )
                 enriched += 1
+            _record_adapter_run(
+                state,
+                "steam",
+                ok=errors == 0,
+                method="enrich_appdetails_br",
+                error_detail=f"{errors} erros em appdetails" if errors else None,
+            )
             return _emit({
-                "ok": True,
+                "ok": errors == 0,
                 "attempted": len(rows),
                 "enriched": enriched,
                 "errors": errors,
