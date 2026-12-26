@@ -171,6 +171,7 @@ export default function AirflowScene3D({
     controls: OrbitControls
     fans: Map<FanSlotId, FanVisual>
     gpuRotors: Array<{ group: THREE.Group; spinDir: 1 | -1 }>
+    extraRotors: THREE.Group[]
     flowGroup: THREE.Group
     coolerGroup: THREE.Group
     hotspotGroup: THREE.Group
@@ -644,6 +645,7 @@ export default function AirflowScene3D({
       controls,
       fans: fansMap,
       gpuRotors,
+      extraRotors: [],
       flowGroup,
       coolerGroup,
       hotspotGroup,
@@ -727,6 +729,10 @@ export default function AirflowScene3D({
         for (const gr of st.gpuRotors) {
           gr.group.rotation.z += gr.spinDir * 7.5 * dt
         }
+        // Gira ventoinhas auxiliares (ex.: fan 120 mm da torre Air Cooler — nunca caixa maciça sem pás!)
+        for (const er of st.extraRotors) {
+          er.rotation.z += 6.8 * dt
+        }
 
         if (st.particleMesh && st.tracks.length > 0 && curField) {
           for (let i = 0; i < st.tracks.length; i++) {
@@ -780,6 +786,7 @@ export default function AirflowScene3D({
       st.coolerGroup.remove(ch)
       if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose()
     }
+    st.extraRotors.length = 0
 
     st.gpuExhaustBadge.visible = gpuExhaustMode !== 'standard'
 
@@ -814,9 +821,38 @@ export default function AirflowScene3D({
         pipe.position.set(cpuX, cpuY, moboZ + towerZ * 0.48 + hz)
         st.coolerGroup.add(pipe)
       }
-      const towerFan = new THREE.Mesh(new THREE.BoxGeometry(25 * MM, 120 * MM, 120 * MM), darkMat)
-      towerFan.position.set(cpuX - towerW / 2 - 13 * MM, cpuY, moboZ + towerZ * 0.48)
-      st.coolerGroup.add(towerFan)
+      // REGRA DURA: toda ventoinha 120 mm tem moldura vazada + anel + rotor com 7 pás girando (zero caixa maciça!)
+      const towerFanGroup = new THREE.Group()
+      towerFanGroup.position.set(cpuX - towerW / 2 - 14 * MM, cpuY, moboZ + towerZ * 0.48)
+      towerFanGroup.rotation.y = Math.PI / 2
+
+      const tfFrame = new THREE.Mesh(createSquareFanFrameGeometry(120, 25), darkMat)
+      towerFanGroup.add(tfFrame)
+
+      const tfRing = new THREE.Mesh(
+        new THREE.TorusGeometry(53 * MM, 2.2 * MM, 10, 28),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 0.7 }),
+      )
+      towerFanGroup.add(tfRing)
+
+      const tfRotor = new THREE.Group()
+      const tfBladeMat = new THREE.MeshStandardMaterial({ color: '#2b3240', metalness: 0.45, roughness: 0.42 })
+      const tfHub = new THREE.Mesh(new THREE.CylinderGeometry(18 * MM, 18 * MM, 18 * MM, 16), tfBladeMat)
+      tfHub.rotation.x = Math.PI / 2
+      tfRotor.add(tfHub)
+      const tfBladeGeo = new THREE.BoxGeometry(15 * MM, 38 * MM, 2.5 * MM)
+      for (let b = 0; b < 7; b++) {
+        const piv = new THREE.Group()
+        piv.rotation.z = (b / 7) * Math.PI * 2
+        const bl = new THREE.Mesh(tfBladeGeo, tfBladeMat)
+        bl.position.y = 32 * MM
+        bl.rotation.y = 0.44
+        piv.add(bl)
+        tfRotor.add(piv)
+      }
+      towerFanGroup.add(tfRotor)
+      st.extraRotors.push(tfRotor)
+      st.coolerGroup.add(towerFanGroup)
     } else {
       // Cabeçote/Bomba AIO DeepCool Mystique/LD240 REAL: bloco retangular vertical 77 × 93 × 62 mm com visor LCD
       const pumpW = 77 * MM

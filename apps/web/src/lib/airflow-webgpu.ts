@@ -178,10 +178,11 @@ export async function solveAirflowClient(
       const inYWall = j >= cJ0 && j <= cJ1
       const inXWall = i >= cI0 && i <= cI1
 
-      // Parede esquerda (frente/radiador): mesh permeável abaixo da PSU
+      // Parede esquerda (frente/radiador): mesh permeável (no vertical abaixo da PSU; no mid-tower toda a frente acima do shroud!)
       if (i === cI0 && inYWall && !solid[k]) {
         const cy = (ny - CASE_Y0) / (CASE_Y1 - CASE_Y0)
-        if (cy > 0.08 && cy < 0.72) porousDrag[k] = coolerMode === 'aio-240-front-in' ? 0.30 : 0.16
+        const isMeshFront = caseLayout === 'vertical-tower' ? cy > 0.08 && cy < 0.72 : cy > 0.16 && cy < 0.90
+        if (isMeshFront) porousDrag[k] = coolerMode === 'aio-240-front-in' ? 0.30 : 0.16
         else solid[k] = 1
       }
       // Parede direita (traseira / mesh GPU): mesh permeável na área da GPU/traseira
@@ -245,6 +246,16 @@ export async function solveAirflowClient(
         const ii = Math.max(1, Math.min(cols - 2, ci + di))
         const jj = Math.max(1, Math.min(rows - 2, cj + dj))
         const k = jj * cols + ii
+        // REGRA DURA: toda ventoinha ativa abre passagem real na parede/mesh — nunca pode ficar bloqueada por solid=1!
+        const onCaseWall =
+          (s.face === 'front' && Math.abs(ii - cI0) <= 1) ||
+          (s.face === 'rear' && Math.abs(ii - cI1) <= 1) ||
+          (s.face === 'bottom' && Math.abs(jj - cJ0) <= 1) ||
+          (s.face === 'top' && Math.abs(jj - cJ1) <= 1)
+        if (onCaseWall && solid[k]) {
+          solid[k] = 0
+          porousDrag[k] = 0.16
+        }
         if (!solid[k]) cells.push(k)
       }
     }
