@@ -24,13 +24,27 @@ from typing import Any
 
 from source_kit.contract import SourceStateStore
 
+try:
+    from .backfill_lows import (
+        fetch_all_ggdeals_batches,
+        load_ggdeals_key,
+        purge_source,
+        run_backfill_from_raw,
+    )
+except ImportError:
+    fetch_all_ggdeals_batches = None  # type: ignore[assignment]
+    load_ggdeals_key = None  # type: ignore[assignment]
+    purge_source = None  # type: ignore[assignment]
+    run_backfill_from_raw = None  # type: ignore[assignment]
 from .itad_adapter import IsThereAnyDealAdapter
 from .steam_adapter import SteamSourceAdapter
 from .store import GamesCatalogStore
+from .sync_postgres import sync_sqlite_to_postgres
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEFAULT_STATE = Path(os.environ.get("GAMES_KIT_STATE", str(_REPO_ROOT / ".tmp" / "games_kit_state.json")))
 DEFAULT_DB = Path(os.environ.get("GAMES_KIT_DB", str(_REPO_ROOT / ".tmp" / "games_catalog.sqlite3")))
+DEFAULT_LOWS_DB = Path(os.environ.get("GAMES_LOWS_LOCAL_DB", str(_REPO_ROOT / ".tmp" / "games_lows_local.db")))
 
 
 def _emit(payload: dict[str, Any], exit_code: int = 0) -> int:
@@ -72,6 +86,24 @@ def main(argv: list[str] | None = None) -> int:
 
     p_gate = sub.add_parser("gate-report", help="Relatorio medido do portao da Frente 1")
     p_gate.add_argument("--fresh-hours", type=float, default=6.0)
+
+    p_bf = sub.add_parser("backfill-lows", help="Backfill local e interno de historicalRetail via GG.deals")
+    p_bf.add_argument("--lows-db", default=str(DEFAULT_LOWS_DB), help="SQLite local isolado (games_lows_local.db)")
+    p_bf.add_argument("--raw-json", default=None, help="Opcional: JSON pre-coletado na VPS (evita trafegar chave)")
+    p_bf.add_argument("--env", default=None, help="Opcional: caminho do .env com GGDEALS_API_KEY")
+    p_bf.add_argument("--batch-size", type=int, default=50)
+    p_bf.add_argument("--limit", type=int, default=0)
+    p_bf.add_argument("--dry-run", action="store_true", default=False)
+    p_bf.add_argument("--force", action="store_true", default=False)
+
+    p_ps = sub.add_parser("purge-source", help="Botao de reversao: apaga banco local e exports de uma fonte")
+    p_ps.add_argument("source", choices=["ggdeals"])
+    p_ps.add_argument("--lows-db", default=str(DEFAULT_LOWS_DB))
+    p_ps.add_argument("--export", action="append", default=[], help="Arquivo export extra para remover")
+
+    p_sync = sub.add_parser("sync-postgres", help="Sincroniza SQLite da coleta para PostgreSQL (idempotente + sanitizado)")
+    p_sync.add_argument("--dsn", default=os.environ.get("DATABASE_URL", ""), help="PostgreSQL DSN (default DATABASE_URL)")
+    p_sync.add_argument("--dry-run", action="store_true", default=False)
 
     args = parser.parse_args(argv)
     state = SourceStateStore(args.state)
@@ -381,6 +413,76 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             db.close()
         report["itad"] = itad.status()
+        return _emit(report)
+
+    if args.cmd == "backfill-lows":
+        db = GamesCatalogStore(args.db)
+        try:
+            rows = db.conn.execute(
+                """
+                SELECT g.appid, g.name, g.is_free, s.price_final_brl
+                FROM games g
+                LEFT JOIN (
+                    SELECT appid, MAX(id) AS max_id FROM game_price_snapshots
+                    WHERE currency='BRL' AND region='br'
+                    GROUP BY appid
+                ) latest ON latest.appid = g.appid
+                LEFT JOIN game_price_snapshots s ON s.id = latest.max_id
+                WHERE g.in_universe_v1 = 1 AND g.is_active = 1
+                ORDER BY g.appid ASC
+                """
+            ).fetchall()
+            universe_items = [dict(r) for r in rows]
+        finally:
+            db.close()
+        if args.limit and args.limit > 0:
+            universe_items = universe_items[: args.limit]
+
+        http_errors: dict[str, int] = {}
+        requests_made = 0
+        fetch_duration_s = 0.0
+        if args.raw_json:
+            loaded = json.loads(Path(args.raw_json).read_text(encoding="utf-8-sig"))
+            raw_by_appid = loaded.get("raw_by_appid", loaded) if isinstance(loaded, dict) else {}
+            http_errors = loaded.get("http_errors", {}) if isinstance(loaded, dict) else {}
+            requests_made = int(loaded.get("requests_made", 0)) if isinstance(loaded, dict) else 0
+            fetch_duration_s = float(loaded.get("fetch_duration_s", 0.0)) if isinstance(loaded, dict) else 0.0
+        else:
+            key = load_ggdeals_key(args.env)
+            if not key:
+                return _emit({"ok": False, "error": "GGDEALS_API_KEY_missing"}, exit_code=2)
+            fetched = fetch_all_ggdeals_batches(
+                [int(x["appid"]) for x in universe_items],
+                key,
+                batch_size=args.batch_size,
+            )
+            raw_by_appid = fetched["raw_by_appid"]
+            http_errors = fetched["http_errors"]
+            requests_made = fetched["requests_made"]
+            fetch_duration_s = fetched["fetch_duration_s"]
+
+        report = run_backfill_from_raw(
+            universe_items=universe_items,
+            raw_by_appid=raw_by_appid,
+            lows_db_path=args.lows_db,
+            dry_run=args.dry_run,
+            force=args.force,
+        )
+        report["requests_made"] = requests_made
+        report["http_errors"] = http_errors
+        report["fetch_duration_s"] = fetch_duration_s
+        return _emit(report)
+
+    if args.cmd == "purge-source":
+        if purge_source is None:
+            return _emit({"ok": False, "error": "backfill_lows_not_available"}, exit_code=2)
+        result = purge_source(args.source, lows_db_path=args.lows_db, extra_exports=args.export)
+        return _emit(result, exit_code=0 if result["ok"] else 1)
+
+    if args.cmd == "sync-postgres":
+        if not args.dsn:
+            return _emit({"ok": False, "error": "DATABASE_URL_missing"}, exit_code=2)
+        report = sync_sqlite_to_postgres(args.db, args.dsn, dry_run=args.dry_run)
         return _emit(report)
 
     return _emit({"ok": False, "error": "unknown_command"}, exit_code=1)

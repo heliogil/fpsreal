@@ -29,8 +29,10 @@ test('navigation hides flagged verticals when flags are off', () => {
 })
 
 test('navigation exposes /jogos and account links only when respective flags are on', () => {
-  const onlyGames = getNavItems({ gamesEnabled: true, accountsEnabled: false }).map((i) => i.href)
+  const onlyGamesItems = getNavItems({ gamesEnabled: true, accountsEnabled: false })
+  const onlyGames = onlyGamesItems.map((i) => i.href)
   assert.ok(onlyGames.includes('/jogos'))
+  assert.equal(onlyGamesItems.find((i) => i.href === '/jogos')?.badge, 'Steam BR')
   assert.ok(!onlyGames.includes('/conta'))
   assert.ok(!onlyGames.includes('/minhas-pecas'))
 
@@ -47,7 +49,8 @@ test('flagged home modules stay null when flags are off and populate when enable
 
   const on = getFlaggedHomeModules({ gamesEnabled: true, accountsEnabled: true })
   assert.equal(on.games?.href, '/jogos')
-  assert.ok(on.games?.links.some((l) => l.href === '/jogos'))
+  assert.ok(on.games?.links.some((l) => l.href === '/jogos/ofertas/menor-historico-do-dia'))
+  assert.ok(on.games?.links.some((l) => l.href === '/jogos/ofertas/maiores-quedas-da-semana'))
   assert.ok(on.accounts?.links.some((l) => l.href === '/conta'))
   assert.ok(on.accounts?.links.some((l) => l.href === '/minhas-pecas'))
 })

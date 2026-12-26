@@ -11,6 +11,7 @@ export interface NavItem {
   href: string
   label: string
   umamiEvent?: string
+  badge?: string
 }
 
 export interface HomeCardItem {
@@ -173,7 +174,7 @@ export function getNavItems(flags: {
     { href: '/vs', label: 'GPU vs GPU' },
   ]
   if (flags.gamesEnabled) {
-    items.push({ href: '/jogos', label: 'Jogos', umamiEvent: 'nav-jogos' })
+    items.push({ href: '/jogos', label: 'Jogos', umamiEvent: 'nav-jogos', badge: 'Steam BR' })
   }
   if (flags.accountsEnabled) {
     items.push({ href: '/minhas-pecas', label: 'Minhas peças', umamiEvent: 'nav-minhas-pecas' })
@@ -197,13 +198,13 @@ export function getFlaggedHomeModules(flags: {
           links: [
             { href: '/jogos', label: 'Explorar jogos em oferta', umamiEvent: 'home-jogos-hub' },
             {
-              href: '/jogos/ofertas/menor-preco-historico',
-              label: 'Menor preço histórico hoje',
+              href: '/jogos/ofertas/menor-historico-do-dia',
+              label: 'Menor na nossa base hoje',
               umamiEvent: 'home-jogos-atl',
             },
             {
-              href: '/jogos/ofertas/desconto-real',
-              label: 'Maiores quedas reais',
+              href: '/jogos/ofertas/maiores-quedas-da-semana',
+              label: 'Maiores quedas da semana',
               umamiEvent: 'home-jogos-drops',
             },
           ],

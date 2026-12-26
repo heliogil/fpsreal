@@ -35,7 +35,7 @@ export default function GameEditorialCard({ game, extraBadge, context = 'editori
               border: '1px solid var(--fresh-b)',
             }}
           >
-            Menor preço de todos os tempos
+            Menor na nossa base (steam_own)
           </span>
         )}
         {extraBadge && (
@@ -69,7 +69,7 @@ export default function GameEditorialCard({ game, extraBadge, context = 'editori
             {formatBRL(game.current_price_brl)}
           </div>
           <div className="mono" style={{ fontSize: 11, color: 'var(--dim2)' }}>
-            Histórico: {formatBRL(game.all_time_low_brl)} ({formatDateBR(game.all_time_low_date)})
+            Mín. na base (steam_own): {formatBRL(game.all_time_low_brl)} ({formatDateBR(game.all_time_low_date)})
           </div>
         </div>
 

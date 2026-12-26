@@ -92,7 +92,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
                 border: '1px solid var(--fresh-b)',
               }}
             >
-              Menor preço de todos os tempos
+              Menor registrado na nossa base (steam_own)
             </span>
           )}
           {game.genres.map((genre) => (
@@ -147,7 +147,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
             </div>
 
             <div className="mono" style={{ marginTop: 10, fontSize: 13, color: 'var(--dim)', lineHeight: 1.7 }}>
-              Menor preço histórico:{' '}
+              Menor registrado na nossa base (steam_own):{' '}
               <strong style={{ color: 'var(--strong)' }}>{formatBRL(game.all_time_low_brl)}</strong>{' '}
               em <strong style={{ color: 'var(--text)' }}>{formatDateBR(game.all_time_low_date)}</strong>
               {realDiscountPct > 0 && (

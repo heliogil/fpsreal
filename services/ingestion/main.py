@@ -18,7 +18,11 @@ from slowapi.util import get_remote_address
 log = logging.getLogger("pcb.ingestion")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 
-limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["120/minute"],
+    storage_uri=os.environ.get("RATE_LIMIT_STORAGE_URI", "memory://"),
+)
 
 
 def create_app() -> FastAPI:
@@ -46,10 +50,9 @@ def create_app() -> FastAPI:
 
     # CORS. In production the web app calls the API same-origin through nginx
     # (/api/), so cross-origin requests only happen in local dev or from tools.
-    # The API has no cookie/session auth, so allow_credentials stays False —
-    # which is both safer and keeps an explicit (wildcard-free) origin list
-    # valid. Extra origins can be added via the CORS_ALLOW_ORIGINS env var
-    # (comma-separated).
+    # Accounts (Frente 3) use HttpOnly session/OAuth cookies, so we enable
+    # allow_credentials=True strictly with an explicit (wildcard-free) origin
+    # allowlist. Extra origins can be added via CORS_ALLOW_ORIGINS (comma-separated).
     default_origins = [
         "http://localhost:3100",
         "https://reidofps.com.br",
@@ -57,13 +60,13 @@ def create_app() -> FastAPI:
     ]
     allow_origins_env = os.environ.get("CORS_ALLOW_ORIGINS", "")
     allow_origins = [
-        o.strip() for o in allow_origins_env.split(",") if o.strip()
+        o.strip() for o in allow_origins_env.split(",") if o.strip() and o.strip() != "*"
     ] or default_origins
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allow_origins,
-        allow_credentials=False,
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
@@ -71,7 +74,7 @@ def create_app() -> FastAPI:
     # Routers — imported here so module-level errors surface as ImportError
     # during app construction rather than at first request.
     from routers import (
-        accounts, admin, alerts, builds, clips, compatibility, fps, go, health, interior, melhor, offers, products,
+        accounts, admin, alerts, builds, clips, compatibility, fps, games, go, health, interior, melhor, offers, products,
         specs, track, upgrade, visuals, vs, wizard,
     )
 
@@ -81,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(wizard.router, prefix="/wizard", tags=["wizard"])
     app.include_router(melhor.router, prefix="/melhor", tags=["melhor"])
     app.include_router(fps.router, prefix="/fps", tags=["fps"])
+    app.include_router(games.router, prefix="/games", tags=["games"])
     app.include_router(offers.router, prefix="/offers", tags=["offers"])
     app.include_router(compatibility.router, prefix="/compatibility", tags=["compatibility"])
     app.include_router(interior.router, prefix="/interior", tags=["interior"])

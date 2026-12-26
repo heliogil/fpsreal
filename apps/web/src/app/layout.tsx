@@ -89,12 +89,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {navItems.map((item) => (
                 <a
                   key={item.href}
-                  className="navlink"
+                  className={item.badge ? 'navlink navlink-featured' : 'navlink'}
                   href={item.href}
-                  style={{ color: 'inherit' }}
+                  style={item.badge ? undefined : { color: 'inherit' }}
                   {...(item.umamiEvent ? { 'data-umami-event': item.umamiEvent } : {})}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.badge && <span className="navlink-badge mono">{item.badge}</span>}
                 </a>
               ))}
             </nav>

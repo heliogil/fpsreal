@@ -30,6 +30,8 @@ import { TIER_LABEL as TIER_LABEL_BY_KEY } from '@/lib/tiers'
 import AdSlot from '@/components/ads/AdSlot'
 import Patrocinado from '@/components/ads/Patrocinado'
 import { adsConfig } from '@/lib/ads'
+import { isGamesVerticalEnabled } from '@/lib/games/config'
+import { CROWNED_BUILD_MAP } from '@/lib/games/verdict'
 const TIER_LABEL: Record<string, string> = TIER_LABEL_BY_KEY
 
 const fmtR = (v: number) => 'R$ ' + Math.round(v).toLocaleString('pt-BR')
@@ -72,6 +74,7 @@ export async function generateMetadata(props: PageProps) {
 export default async function BuildDetailPage(props: PageProps) {
   const [params, searchParams] = await Promise.all([props.params, props.searchParams])
   const ads = adsConfig()
+  const gamesEnabled = isGamesVerticalEnabled()
   const builds = await getLiveBuilds()
   const build = builds?.find((b) => b.slug === params.slug)
   if (!build) notFound()
@@ -287,6 +290,32 @@ export default async function BuildDetailPage(props: PageProps) {
                 preços de amostra · ofertas reais de loja entram automaticamente na próxima coleta
               </div>
             ) : null}
+
+            {gamesEnabled && (
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line2)' }}>
+                <Link
+                  href={build.slug in CROWNED_BUILD_MAP ? `/jogos/para-build/${build.slug}` : '/jogos'}
+                  data-umami-event="build-ver-jogos"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    border: '1px solid var(--accent-dim)',
+                    background: 'var(--accent-soft)',
+                    color: 'var(--strong)',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span>Ver jogos que rodam nesta build</span>
+                  <span className="mono" style={{ color: 'var(--accent-2)', fontSize: 12 }}>Steam BR →</span>
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* esta build vs o Rei */}

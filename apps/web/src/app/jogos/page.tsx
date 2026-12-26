@@ -24,7 +24,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Jogos em promoção — menor preço histórico e build do Rei — Rei do FPS',
     description:
-      'Ofertas da Steam BR com histórico diário, menor preço de todos os tempos, desconto real contra o histórico e compatibilidade com as builds coroadas do Rei do FPS.',
+      'Ofertas da Steam BR com histórico diário, menor preço registrado na nossa base (steam_own), desconto real contra o histórico e compatibilidade com as builds coroadas do Rei do FPS.',
     alternates: { canonical: `${SITE_URL}/jogos` },
     robots: gamesRobots(),
   }
