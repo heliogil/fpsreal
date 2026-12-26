@@ -3,7 +3,19 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { CaseLayout, CaseProfile, CoolerMode, FanRole, FanSlotConfig, FanSlotId, GpuExhaustMode, GpuFanCount, GpuProfile } from '@/lib/fan-profiles'
+import type {
+  CaseLayout,
+  CaseProfile,
+  CoolerMode,
+  FanRole,
+  FanSlotConfig,
+  FanSlotId,
+  GpuExhaustMode,
+  GpuFanCount,
+  GpuProfile,
+  SimulationSummary,
+} from '@/lib/fan-profiles'
+import { getNoiseReference } from '@/lib/fan-profiles'
 import { CASE_X0, CASE_X1, CASE_Y0, CASE_Y1, type FlowFieldResult } from '@/lib/airflow-webgpu'
 
 export interface AirflowCaptureHandle {
@@ -33,6 +45,14 @@ interface AirflowScene3DProps {
   fillContainer?: boolean
   /** Handle imperativo para exportação PNG HD e gravação de vídeo 60 FPS */
   captureRef?: MutableRefObject<AirflowCaptureHandle | null>
+  /** Resumo acústico/térmico para overlay 3D de dBA por fonte */
+  noiseSummary?: SimulationSummary
+  /** Exibe ondas acústicas + badges de dBA em cada fonte no 3D */
+  showNoise?: boolean
+  onToggleNoise?: () => void
+  /** Toggle de áudio comparativo sintetizado via Web Audio API */
+  audioEnabled?: boolean
+  onToggleAudio?: () => void
   onCycleSlot?: (id: FanSlotId, next: FanRole) => void
 }
 
@@ -116,6 +136,83 @@ interface ParticleTrack {
   speed: number
 }
 
+interface NoiseWaveVisual {
+  mesh: THREE.Mesh
+  mat: THREE.MeshBasicMaterial
+  baseScale: number
+  maxScale: number
+  speed: number
+  phase: number
+  baseOpacity: number
+}
+
+function dbaToAcousticColor(dba: number, isDominant: boolean): string {
+  if (isDominant && dba >= 33) return '#ef4444'
+  if (dba >= 35) return '#f97316'
+  if (dba >= 30) return '#facc15'
+  if (isDominant) return '#c084fc'
+  return '#a78bfa'
+}
+
+/** Cria um badge flutuante nítido (Sprite) exibindo dBA de cada fonte acústica no 3D */
+function createNoiseBadgeSprite(
+  dbaText: string,
+  subLabel: string,
+  accentColor: string,
+  isDominant: boolean,
+): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 96
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, 256, 96)
+    const pad = 6
+    const r = 18
+    const w = 256 - pad * 2
+    const h = 96 - pad * 2
+    ctx.beginPath()
+    ctx.moveTo(pad + r, pad)
+    ctx.lineTo(pad + w - r, pad)
+    ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + r)
+    ctx.lineTo(pad + w, pad + h - r)
+    ctx.quadraticCurveTo(pad + w, pad + h, pad + w - r, pad + h)
+    ctx.lineTo(pad + r, pad + h)
+    ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - r)
+    ctx.lineTo(pad, pad + r)
+    ctx.quadraticCurveTo(pad, pad, pad + r, pad)
+    ctx.closePath()
+    ctx.fillStyle = isDominant ? 'rgba(24, 14, 22, 0.92)' : 'rgba(13, 16, 23, 0.88)'
+    ctx.fill()
+    ctx.lineWidth = isDominant ? 4 : 2.5
+    ctx.strokeStyle = accentColor
+    ctx.stroke()
+
+    ctx.fillStyle = accentColor
+    ctx.font = 'bold 30px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(isDominant ? `★ ${dbaText}` : dbaText, 128, 36)
+
+    ctx.fillStyle = '#cbd5e1'
+    ctx.font = '600 18px system-ui, -apple-system, sans-serif'
+    ctx.fillText(subLabel, 128, 68)
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.needsUpdate = true
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const sprite = new THREE.Sprite(mat)
+  sprite.scale.set(1.05, 0.4, 1)
+  sprite.renderOrder = 25
+  return sprite
+}
+
 export default function AirflowScene3D({
   slots,
   caseProfile,
@@ -132,14 +229,23 @@ export default function AirflowScene3D({
   transparentBg = false,
   fillContainer = false,
   captureRef,
+  noiseSummary,
+  showNoise: showNoiseProp,
+  onToggleNoise,
+  audioEnabled = false,
+  onToggleAudio,
   onCycleSlot,
 }: AirflowScene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [paused, setPaused] = useState(false)
   const [showHeatSlice, setShowHeatSlice] = useState(true)
   const [showGlass, setShowGlass] = useState(true)
+  const [internalShowNoise, setInternalShowNoise] = useState(false)
   const [camPreset, setCamPreset] = useState<'3d' | 'side'>('3d')
   const [hoveredSlot, setHoveredSlot] = useState<string | null>(null)
+
+  const showNoise = showNoiseProp ?? internalShowNoise
+  const toggleNoise = onToggleNoise ?? (() => setInternalShowNoise((v) => !v))
 
   const pausedRef = useRef(paused)
   pausedRef.current = paused
@@ -175,6 +281,8 @@ export default function AirflowScene3D({
     flowGroup: THREE.Group
     coolerGroup: THREE.Group
     hotspotGroup: THREE.Group
+    noiseGroup: THREE.Group
+    noiseWaves: NoiseWaveVisual[]
     gpuExhaustBadge: THREE.Mesh
     glassMesh: THREE.Mesh
     heatPlane: THREE.Mesh
@@ -222,7 +330,7 @@ export default function AirflowScene3D({
 
     const maxDim = Math.max(D, H)
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 60)
-    camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * (heroMode ? 1.62 : 1.72))
+    camera.position.set(D * 0.55 + 0.65, H * 0.60, maxDim * (heroMode ? 1.92 : 1.98))
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -491,6 +599,9 @@ export default function AirflowScene3D({
     scene.add(hotspotGroup)
     const flowGroup = new THREE.Group()
     scene.add(flowGroup)
+    const noiseGroup = new THREE.Group()
+    noiseGroup.visible = false
+    scene.add(noiseGroup)
 
     // Vidro lateral temperado
     const glassMat = new THREE.MeshPhysicalMaterial({
@@ -653,6 +764,8 @@ export default function AirflowScene3D({
       flowGroup,
       coolerGroup,
       hotspotGroup,
+      noiseGroup,
+      noiseWaves: [],
       gpuExhaustBadge,
       glassMesh,
       heatPlane,
@@ -747,6 +860,16 @@ export default function AirflowScene3D({
         // Gira ventoinhas auxiliares (ex.: fan 120 mm da torre Air Cooler — nunca caixa maciça sem pás!)
         for (const er of st.extraRotors) {
           er.rotation.z += 6.8 * dt
+        }
+
+        // Pulsa ondas acústicas 3D quando o modo Ruído (dBA) está ativo
+        if (st.noiseGroup.visible && st.noiseWaves.length > 0) {
+          for (const w of st.noiseWaves) {
+            w.phase = (w.phase + dt * w.speed) % 1
+            const sc = w.baseScale + w.phase * (w.maxScale - w.baseScale)
+            w.mesh.scale.setScalar(sc)
+            w.mat.opacity = w.baseOpacity * (1 - w.phase) * (1 - w.phase)
+          }
         }
 
         if (st.particleMesh && st.tracks.length > 0 && curField) {
@@ -1119,7 +1242,140 @@ export default function AirflowScene3D({
     st.glassMesh.visible = showGlass
     st.heatPlane.visible = showHeatSlice
     st.hotspotGroup.visible = showHeatSlice
-  }, [showGlass, showHeatSlice])
+    st.noiseGroup.visible = showNoise && !heroMode
+  }, [showGlass, showHeatSlice, showNoise, heroMode])
+
+  // 5. Reconstrói ondas acústicas e badges de dBA no 3D quando `showNoise` ou `noiseSummary` muda
+  useEffect(() => {
+    const st = sceneRef.current
+    if (!st) return
+
+    while (st.noiseGroup.children.length > 0) {
+      const ch = st.noiseGroup.children[0]
+      st.noiseGroup.remove(ch)
+      const mesh = ch as THREE.Mesh
+      if (mesh.geometry) mesh.geometry.dispose()
+      const mat = mesh.material as THREE.Material | undefined
+      if (mat) {
+        if ('map' in mat && (mat as THREE.SpriteMaterial).map) {
+          ;(mat as THREE.SpriteMaterial).map?.dispose()
+        }
+        mat.dispose()
+      }
+    }
+    st.noiseWaves = []
+
+    if (!showNoise || heroMode || !noiseSummary) {
+      st.noiseGroup.visible = false
+      return
+    }
+    st.noiseGroup.visible = true
+
+    const domId = noiseSummary.dominantNoiseSource?.id ?? null
+
+    const addAcousticEmitter = (
+      pos: THREE.Vector3,
+      quat: THREE.Quaternion | null,
+      dba: number,
+      subLabel: string,
+      isDominant: boolean,
+      badgeOffset: THREE.Vector3,
+    ) => {
+      const accent = dbaToAcousticColor(dba, isDominant)
+      const intensity = Math.max(0.15, Math.min(1, (dba - 16) / 24))
+      const ringGeo = new THREE.RingGeometry(0.42, 0.48, 32)
+
+      for (let k = 0; k < 2; k++) {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: accent,
+          transparent: true,
+          opacity: 0.45,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+        const ring = new THREE.Mesh(ringGeo.clone(), ringMat)
+        ring.position.copy(pos)
+        if (quat) {
+          ring.quaternion.copy(quat)
+        }
+        st.noiseGroup.add(ring)
+        st.noiseWaves.push({
+          mesh: ring,
+          mat: ringMat,
+          baseScale: 0.75,
+          maxScale: 1.45 + intensity * 1.15,
+          speed: 0.55 + intensity * 0.75,
+          phase: k * 0.5,
+          baseOpacity: 0.35 + intensity * 0.45,
+        })
+      }
+      ringGeo.dispose()
+
+      const badge = createNoiseBadgeSprite(`${dba.toFixed(1)} dBA`, subLabel, accent, isDominant)
+      badge.position.copy(pos).add(badgeOffset)
+      st.noiseGroup.add(badge)
+    }
+
+    // 5a. Fans ativas de gabinete
+    for (const s of slots) {
+      if (s.role === 'none' || caseProfile.blockedSlots[s.id]) continue
+      const fv = st.fans.get(s.id)
+      const out = noiseSummary.perSlot[s.id]
+      if (!fv || !out || out.dba <= 0) continue
+      const isDom = domId === `slot-${s.id}`
+      const offset =
+        s.face === 'front'
+          ? new THREE.Vector3(0.45, 0, 0.55)
+          : s.face === 'rear'
+            ? new THREE.Vector3(-0.42, 0, 0.55)
+            : s.face === 'top'
+              ? new THREE.Vector3(0, -0.36, 0.55)
+              : new THREE.Vector3(0, 0.38, 0.55)
+      addAcousticEmitter(
+        fv.group.position,
+        fv.group.quaternion,
+        out.dba,
+        `${s.rpm} RPM`,
+        isDom,
+        offset,
+      )
+    }
+
+    // 5b. GPU
+    if (noiseSummary.gpuNoiseDba > 0) {
+      const gpuPos =
+        caseLayout === 'vertical-tower'
+          ? new THREE.Vector3(D / 2 - 0.56, H * 0.44, 0.14)
+          : new THREE.Vector3(0.15, 92 * MM + 0.92, 0.18)
+      const gpuQuat =
+        caseLayout === 'vertical-tower'
+          ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0))
+          : new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0))
+      addAcousticEmitter(
+        gpuPos,
+        gpuQuat,
+        noiseSummary.gpuNoiseDba,
+        `GPU ${gpuFanCount}F`,
+        domId === 'gpu-fans',
+        new THREE.Vector3(0, 0.35, 0.62),
+      )
+    }
+
+    // 5c. Bomba AIO
+    if (coolerMode !== 'air-tower' && noiseSummary.pumpNoiseDba > 0) {
+      const cpuX = caseLayout === 'vertical-tower' ? -0.05 : D / 2 - 1.35
+      const cpuY = caseLayout === 'vertical-tower' ? H * 0.44 : H * 0.68
+      const moboZ = -W / 2 + 0.16
+      addAcousticEmitter(
+        new THREE.Vector3(cpuX, cpuY, moboZ + 0.65),
+        null,
+        noiseSummary.pumpNoiseDba,
+        'Bomba AIO',
+        domId === 'aio-pump',
+        new THREE.Vector3(0, 0.42, 0.35),
+      )
+    }
+  }, [showNoise, heroMode, noiseSummary, slots, caseProfile.blockedSlots, caseLayout, coolerMode, gpuFanCount, D, H, W])
 
   useEffect(() => {
     autoRotateRef.current = autoRotate || heroMode
@@ -1171,16 +1427,16 @@ export default function AirflowScene3D({
         if (!st) return
         const maxDim = Math.max(D, H)
         if (view === '3d') {
-          st.camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * 1.72)
+          st.camera.position.set(D * 0.55 + 0.65, H * 0.60, maxDim * 1.98)
           st.controls.target.set(0, H * 0.49, 0)
         } else if (view === 'side') {
-          st.camera.position.set(0, H * 0.5, maxDim * 1.78)
+          st.camera.position.set(0, H * 0.5, maxDim * 2.05)
           st.controls.target.set(0, H * 0.5, 0)
         } else if (view === 'hero') {
-          st.camera.position.set(-D * 0.42, H * 0.58, maxDim * 1.56)
+          st.camera.position.set(-D * 0.42, H * 0.58, maxDim * 1.88)
           st.controls.target.set(0, H * 0.48, 0)
         } else {
-          st.camera.position.set(D * 0.92, H * 0.88, maxDim * 1.48)
+          st.camera.position.set(D * 0.92, H * 0.88, maxDim * 1.72)
           st.controls.target.set(0, H * 0.46, 0)
         }
         st.controls.update()
@@ -1196,10 +1452,10 @@ export default function AirflowScene3D({
     if (!st) return
     const maxDim = Math.max(D, H)
     if (camPreset === '3d') {
-      st.camera.position.set(D * 0.55 + 0.6, H * 0.62, maxDim * (heroMode ? 1.62 : 1.72))
+      st.camera.position.set(D * 0.55 + 0.65, H * 0.60, maxDim * (heroMode ? 1.92 : 1.98))
       st.controls.target.set(0, H * 0.49, 0)
     } else {
-      st.camera.position.set(0, H * 0.5, maxDim * 1.78)
+      st.camera.position.set(0, H * 0.5, maxDim * 2.05)
       st.controls.target.set(0, H * 0.5, 0)
     }
     st.controls.update()
@@ -1243,7 +1499,7 @@ export default function AirflowScene3D({
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowHeatSlice((v) => !v)}
@@ -1255,6 +1511,36 @@ export default function AirflowScene3D({
             >
               Hotspots / Calor
             </button>
+            {noiseSummary && (
+              <button
+                type="button"
+                onClick={toggleNoise}
+                className="rounded px-2 py-0.5 font-medium transition"
+                style={{
+                  background: showNoise ? 'rgba(168,85,247,0.24)' : '#1a1e27',
+                  color: showNoise ? '#e9d5ff' : '#94a3b8',
+                  border: showNoise ? '1px solid rgba(192,132,252,0.5)' : '1px solid transparent',
+                }}
+                title="Mostra o dBA estimado e as ondas acústicas de cada fan, GPU e bomba AIO no 3D"
+              >
+                Ruído ({noiseSummary.totalDba.toFixed(1)} dBA)
+              </button>
+            )}
+            {onToggleAudio && (
+              <button
+                type="button"
+                onClick={onToggleAudio}
+                className="rounded px-2 py-0.5 font-medium transition"
+                style={{
+                  background: audioEnabled ? 'rgba(16,185,129,0.22)' : '#1a1e27',
+                  color: audioEnabled ? '#6ee7b7' : '#94a3b8',
+                  border: audioEnabled ? '1px solid rgba(52,211,153,0.45)' : '1px solid transparent',
+                }}
+                title="Áudio comparativo via Web Audio API (não calibrado em dBA real; use para sentir a diferença entre RPMs e modelos)"
+              >
+                {audioEnabled ? '🔊 Ouvindo' : '🔇 Ouvir'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowGlass((v) => !v)}
@@ -1278,7 +1564,34 @@ export default function AirflowScene3D({
         </div>
       )}
 
-      <div ref={containerRef} className="w-full select-none" style={{ minHeight: compact ? 320 : 460 }} />
+      <div ref={containerRef} className="relative w-full select-none" style={{ minHeight: compact ? 320 : 460 }} />
+
+      {showNoise && !compact && noiseSummary && (() => {
+        const ref = getNoiseReference(noiseSummary.totalDba)
+        return (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+            style={{ background: 'rgba(88, 28, 135, 0.22)', borderTop: '1px solid rgba(192, 132, 252, 0.3)', color: '#e9d5ff' }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono font-bold" style={{ color: ref.color }}>
+                {noiseSummary.totalDba.toFixed(1)} dBA
+              </span>
+              <span className="text-[#d8b4fe]">· {ref.everyday}</span>
+              {noiseSummary.dominantNoiseSource && (
+                <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}>
+                  ★ Maior fonte: {noiseSummary.dominantNoiseSource.label} ({noiseSummary.dominantNoiseSource.dba.toFixed(1)} dBA · {noiseSummary.dominantNoiseSource.sharePct}%)
+                </span>
+              )}
+            </div>
+            {audioEnabled && (
+              <span className="text-[10px] text-[#6ee7b7]">
+                🔊 Áudio comparativo ativo (não calibrado em dBA real)
+              </span>
+            )}
+          </div>
+        )
+      })()}
 
       <div
         className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
