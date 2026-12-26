@@ -31,6 +31,12 @@ USER_AGENT = "ReiDoFPS-SourceKit/0.2 (+https://reidofps.com.br)"
 LOMADEE_MIN_INTERVAL_S = 6.0
 
 
+# IDs verificados ao vivo em GET /affiliate/brands (2026-12-26)
+LOMADEE_KNOWN_ORG_IDS: dict[str, str] = {
+    "terabyte": "7ca3d59d-fd91-4759-82f4-cc4f4ce65d42",
+}
+
+
 class LomadeeSourceAdapter:
     """Adaptador isolado para a API oficial de afiliados da Lomadee."""
 
@@ -96,10 +102,21 @@ class LomadeeSourceAdapter:
         if not isinstance(row, dict):
             return None
         title = str(row.get("name") or row.get("title") or "").strip()
-        # Lomadee pode devolver price em raiz, em price.amount ou em offers[0]
+        # Lomadee API real (2026-12-26) coloca preco/ean/disponibilidade dentro de options[0].pricing[0]
+        first_opt: Optional[dict[str, Any]] = None
+        opts = row.get("options")
+        if isinstance(opts, list) and opts and isinstance(opts[0], dict):
+            first_opt = opts[0]
+
         raw_price = row.get("price")
         if isinstance(raw_price, dict):
             raw_price = raw_price.get("pix") or raw_price.get("discounted") or raw_price.get("amount") or raw_price.get("value")
+        if raw_price is None and first_opt is not None:
+            pricing = first_opt.get("pricing")
+            if isinstance(pricing, list) and pricing and isinstance(pricing[0], dict):
+                raw_price = pricing[0].get("price") or pricing[0].get("listPrice")
+            elif isinstance(pricing, dict):
+                raw_price = pricing.get("price") or pricing.get("listPrice")
         if raw_price is None and isinstance(row.get("offers"), list) and row["offers"]:
             first_offer = row["offers"][0]
             if isinstance(first_offer, dict):
@@ -111,6 +128,8 @@ class LomadeeSourceAdapter:
             return None
 
         avail_raw = row.get("available")
+        if avail_raw is None and first_opt is not None:
+            avail_raw = first_opt.get("available")
         if avail_raw is None:
             avail_raw = row.get("inStock")
         if avail_raw is None:
@@ -130,13 +149,17 @@ class LomadeeSourceAdapter:
         else:
             brand = str(brand_raw).strip() if brand_raw else None
 
-        image_raw = row.get("thumbnail") or row.get("image") or row.get("imageUrl")
+        image_raw = row.get("thumbnail") or row.get("image") or row.get("imageUrl") or row.get("images")
+        if image_raw is None and first_opt is not None:
+            image_raw = first_opt.get("images")
         if isinstance(image_raw, list) and image_raw:
             image_raw = image_raw[0]
+        if isinstance(image_raw, dict):
+            image_raw = image_raw.get("url")
         image_url = str(image_raw).strip() if isinstance(image_raw, str) and image_raw.startswith(("http://", "https://")) else None
 
-        ext_id = str(row.get("id") or row.get("productId") or "").strip() or None
-        ean = str(row.get("ean") or row.get("gtin") or "").strip() or None
+        ext_id = str(row.get("id") or row.get("productId") or (first_opt.get("id") if first_opt else "") or "").strip() or None
+        ean = str(row.get("ean") or row.get("gtin") or (first_opt.get("ean") if first_opt else "") or "").strip() or None
         mpn = str(row.get("mpn") or row.get("sku") or "").strip() or None
 
         return SourceOffer(
@@ -152,17 +175,38 @@ class LomadeeSourceAdapter:
             brand=brand,
             image_url=image_url,
             method=ExtractionMethod.API_FEED.value,
-            raw_source=str(row.get("storeName") or row.get("advertiser") or (row.get("store") or {}).get("name") if isinstance(row.get("store"), dict) else "") or None,
+            raw_source=str(
+                row.get("storeName")
+                or row.get("advertiser")
+                or ((row.get("store") or {}).get("name") if isinstance(row.get("store"), dict) else "")
+                or row.get("organizationId")
+                or ""
+            ) or None,
         )
+
+    def _resolved_org_id(self) -> Optional[str]:
+        if not self.store_filter:
+            return None
+        if self.store_filter in LOMADEE_KNOWN_ORG_IDS:
+            return LOMADEE_KNOWN_ORG_IDS[self.store_filter]
+        # UUID direto (ex.: "7ca3d59d-fd91-4759-82f4-cc4f4ce65d42")
+        if len(self.store_filter) == 36 and self.store_filter.count("-") == 4:
+            return self.store_filter
+        return None
 
     def _matches_store_filter(self, row: dict[str, Any]) -> bool:
         if not self.store_filter:
+            return True
+        org_id = self._resolved_org_id()
+        if org_id and str(row.get("organizationId") or "").lower() == org_id.lower():
             return True
         store = row.get("store")
         names = [
             str(row.get("storeName") or ""),
             str(row.get("advertiser") or ""),
             str(row.get("brandSlug") or ""),
+            str(row.get("url") or ""),
+            str(row.get("organizationId") or ""),
             str(store.get("name") or "") if isinstance(store, dict) else str(store or ""),
         ]
         blob = " ".join(names).lower()
@@ -264,8 +308,9 @@ class LomadeeSourceAdapter:
         if not q:
             return SourceResponse(self.adapter_slug, "buscar", SourceStatus.NAO_ENCONTRADO, error_code="empty_query")
         params: dict[str, Any] = {"search": q, "limit": limit}
-        if self.store_filter:
-            params["store"] = self.store_filter
+        org_id = self._resolved_org_id()
+        if org_id:
+            params["organizationIds"] = org_id
         return self._fetch("buscar", params)
 
     def preco(self, ref: str) -> SourceResponse:
@@ -277,8 +322,9 @@ class LomadeeSourceAdapter:
             params: dict[str, Any] = {"ean": r, "limit": 5}
         else:
             params = {"search": r, "limit": 5}
-        if self.store_filter:
-            params["store"] = self.store_filter
+        org_id = self._resolved_org_id()
+        if org_id:
+            params["organizationIds"] = org_id
         return self._fetch("preco", params)
 
     def disponibilidade(self, ref: str) -> AvailabilityResult:
