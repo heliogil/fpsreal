@@ -127,3 +127,44 @@ docker compose up -d
 docker ps --filter name=pcb_
 curl -sf http://127.0.0.1:8100/health
 ```
+
+---
+
+## 8. Segurança da Vertical de Jogos (Suíte T1–T30 · OWASP ASVS 5.0 & API Top 10 2023)
+
+> **Escopo:** Frentes 1, 2 e 3 (Catálogo Steam BR, Página de Jogo, Contas/Planos/Alertas) + sonda GG.deals + backfill local.  
+> **Última execução:** `2026-12-25` (pós-commit `382da4c`, produção somente leitura com todas as flags desligadas).  
+> **Placar consolidado T1–T30:** **22 PASS · 4 FAIL · 4 nao_confirmado**.  
+> **Referências:** OWASP ASVS 5.0 (nível-alvo L2 em auth, sessão, autorização e OAuth) e OWASP API Security Top 10 2023.
+
+### Princípios Inegociáveis
+- Zero valores literais de chaves/tokens no Git, `.tmp/`, relatórios ou painel web; segredos só em `/opt/pc-builder-br/.env` (`chmod 600 root:root`).
+- Dados de keyshop (`currentKeyshops` / `historicalKeyshops`) **nunca** são gravados no banco local nem em produção.
+- `games_lows_local.db` e exports GG.deals vivem **apenas** no PC local (`.gitignore`: `.tmp/` e `*.db`). Produção permanece 100% `steam_own`.
+- `ACCOUNTS_ENABLED`, `GAMES_VERTICAL_ENABLED` e `GAMES_INDEXING_ENABLED` permanecem **desligadas** (`404` público e `noindex`) até o portão de go-live passar.
+
+### Cadência das Suítes
+- **Onda A (`T1–T24`) — Todo go-live:** obrigatória antes de ligar `ACCOUNTS_ENABLED`, `GAMES_VERTICAL_ENABLED` ou `GAMES_INDEXING_ENABLED`.
+- **Onda B (`T25–T30`) — Mensal / por release:** supply chain (`pip-audit`, `npm audit`, pinning de Actions), DAST baseline (OWASP ZAP em staging, nunca produção), superfície de infraestrutura VPS, retenção LGPD, tetos API4/API6 e fuzz API10.
+
+### Estado da Suíte T1–T30 (25/12/2026)
+- **T1–T18 (após correções `382da4c`):** **17 PASS · 0 FAIL · 1 `nao_confirmado`**
+  - `T9` corrigido (`MagicLinkRateLimiter`: `5/min` por IP e `3/hora` por e-mail em hash SHA-256; resposta idêntica ao bloquear).
+  - `T10` com validação de `state` implementada (`rf_oauth_state` + `hmac.compare_digest`); permanece `nao_confirmado` até Hélio configurar `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no `.env` da VPS.
+  - `T3` blindado (`.tmp/` e `*.db` no `.gitignore`); `T4` limpo (`.tmp/ggdeals_probe_report.json` removido).
+- **T19–T30 (expansão OWASP):** **5 PASS · 4 FAIL · 3 `nao_confirmado`**
+  - `PASS`: `T20` (mass assignment), `T21` (ciclo de vida da sessão), `T22` (headers/CSP/HSTS/TLS — cert válido por 76 dias), `T24` (erros/logs limpos; ressalva baixa: trilha de auditoria admin dedicada), `T27` (containers `pcb_*` só em `127.0.0.1` e SSH sem senha).
+  - `FAIL` abertos (ordem de correção):
+    1. **`T30` (`alta` · API10:2023):** `parse_steam_search_rows` aceita `href="javascript:alert(1)"` e `parse_steam_appdetails` aceita título de `50.025` chars com `<script>` sem truncar/sanitizar.
+    2. **`T29` (`média` · API4/API6:2023):** sem teto por usuário para criar `upgrade_plans` e `user_builds` extras em `routers/accounts.py`.
+    3. **`T28` (`média` · LGPD/ASVS):** sem rotina/cron de purga para `magic_link_tokens` e `user_sessions` vencidos.
+    4. **`T23` (`média` · ASVS V10):** sem PKCE (`code_challenge`/`code_verifier`) em `GET /accounts/auth/google/start`.
+  - `nao_confirmado`: `T19` (E2E BOLA/IDOR com contas A/B em Postgres de teste), `T25` (`npm audit` = 0 vulns; pendente `pip-audit` e pinning por SHA no CI), `T26` (OWASP ZAP em staging).
+
+### Portão de Go-Live (Checklist)
+- [ ] Corrigir `T30` (`games_kit/parsers.py`: validar esquema `https://` + truncar/sanitizar títulos).
+- [ ] Corrigir `T29` (teto por usuário em `upgrade_plans` e `user_builds`), `T28` (cron de purga de tokens/sessões vencidos) e `T23` (PKCE no OAuth Google).
+- [ ] Configurar `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env` da VPS (`chmod 600 root:root`).
+- [ ] Reexecutar E2E (`T8`, `T9`, `T10`, `T11`, `T12`, `T19`) em ambiente de teste com migration `e7a2b9c4d10f` aplicada e `ACCOUNTS_ENABLED=true`.
+- [ ] Rodar `pip-audit` (`T25`) e OWASP ZAP baseline contra staging (`T26`).
+- [ ] Somente após 100% dos itens acima e aprovação do Hélio: ligar flags em produção e agendar `seed.match_upgrade_plans`.
