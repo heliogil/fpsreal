@@ -154,6 +154,28 @@ function dbaToAcousticColor(dba: number, isDominant: boolean): string {
   return '#a78bfa'
 }
 
+/** Descarta todas as ondas acústicas, sprites e texturas do grupo de ruído sem vazamento de GPU */
+function clearNoiseGroup(group: THREE.Group, waves: NoiseWaveVisual[]): void {
+  const disposedGeos = new Set<THREE.BufferGeometry>()
+  while (group.children.length > 0) {
+    const ch = group.children[0]
+    group.remove(ch)
+    const mesh = ch as THREE.Mesh
+    if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+      mesh.geometry.dispose()
+      disposedGeos.add(mesh.geometry)
+    }
+    const mat = mesh.material as THREE.Material | undefined
+    if (mat) {
+      if ('map' in mat && (mat as THREE.SpriteMaterial).map) {
+        ;(mat as THREE.SpriteMaterial).map?.dispose()
+      }
+      mat.dispose()
+    }
+  }
+  waves.length = 0
+}
+
 /** Cria um badge flutuante nítido (Sprite) exibindo dBA de cada fonte acústica no 3D */
 function createNoiseBadgeSprite(
   dbaText: string,
@@ -906,6 +928,9 @@ export default function AirflowScene3D({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('pointerup', onPointerUp)
       renderer.domElement.removeEventListener('pointermove', onPointerMove)
+      if (sceneRef.current) {
+        clearNoiseGroup(sceneRef.current.noiseGroup, sceneRef.current.noiseWaves)
+      }
       squareFrameGeo.dispose()
       meshTex.dispose()
       controls.dispose()
@@ -1242,28 +1267,14 @@ export default function AirflowScene3D({
     st.glassMesh.visible = showGlass
     st.heatPlane.visible = showHeatSlice
     st.hotspotGroup.visible = showHeatSlice
-    st.noiseGroup.visible = showNoise && !heroMode
-  }, [showGlass, showHeatSlice, showNoise, heroMode])
+  }, [showGlass, showHeatSlice])
 
   // 5. Reconstrói ondas acústicas e badges de dBA no 3D quando `showNoise` ou `noiseSummary` muda
   useEffect(() => {
     const st = sceneRef.current
     if (!st) return
 
-    while (st.noiseGroup.children.length > 0) {
-      const ch = st.noiseGroup.children[0]
-      st.noiseGroup.remove(ch)
-      const mesh = ch as THREE.Mesh
-      if (mesh.geometry) mesh.geometry.dispose()
-      const mat = mesh.material as THREE.Material | undefined
-      if (mat) {
-        if ('map' in mat && (mat as THREE.SpriteMaterial).map) {
-          ;(mat as THREE.SpriteMaterial).map?.dispose()
-        }
-        mat.dispose()
-      }
-    }
-    st.noiseWaves = []
+    clearNoiseGroup(st.noiseGroup, st.noiseWaves)
 
     if (!showNoise || heroMode || !noiseSummary) {
       st.noiseGroup.visible = false
@@ -1272,6 +1283,7 @@ export default function AirflowScene3D({
     st.noiseGroup.visible = true
 
     const domId = noiseSummary.dominantNoiseSource?.id ?? null
+    const sharedRingGeo = new THREE.RingGeometry(0.42, 0.48, 32)
 
     const addAcousticEmitter = (
       pos: THREE.Vector3,
@@ -1283,7 +1295,6 @@ export default function AirflowScene3D({
     ) => {
       const accent = dbaToAcousticColor(dba, isDominant)
       const intensity = Math.max(0.15, Math.min(1, (dba - 16) / 24))
-      const ringGeo = new THREE.RingGeometry(0.42, 0.48, 32)
 
       for (let k = 0; k < 2; k++) {
         const ringMat = new THREE.MeshBasicMaterial({
@@ -1293,7 +1304,7 @@ export default function AirflowScene3D({
           side: THREE.DoubleSide,
           depthWrite: false,
         })
-        const ring = new THREE.Mesh(ringGeo.clone(), ringMat)
+        const ring = new THREE.Mesh(sharedRingGeo, ringMat)
         ring.position.copy(pos)
         if (quat) {
           ring.quaternion.copy(quat)
@@ -1309,7 +1320,6 @@ export default function AirflowScene3D({
           baseOpacity: 0.35 + intensity * 0.45,
         })
       }
-      ringGeo.dispose()
 
       const badge = createNoiseBadgeSprite(`${dba.toFixed(1)} dBA`, subLabel, accent, isDominant)
       badge.position.copy(pos).add(badgeOffset)
@@ -1374,6 +1384,10 @@ export default function AirflowScene3D({
         domId === 'aio-pump',
         new THREE.Vector3(0, 0.42, 0.35),
       )
+    }
+
+    if (st.noiseWaves.length === 0) {
+      sharedRingGeo.dispose()
     }
   }, [showNoise, heroMode, noiseSummary, slots, caseProfile.blockedSlots, caseLayout, coolerMode, gpuFanCount, D, H, W])
 

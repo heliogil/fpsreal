@@ -19,13 +19,13 @@ export class AirflowAudioEngine {
   private ctx: AudioContext | null = null
   private masterGain: GainNode | null = null
   private airFilter: BiquadFilterNode | null = null
-  private airGain: GainNode | null = null
   private humOsc: OscillatorNode | null = null
   private humFilter: BiquadFilterNode | null = null
   private humGain: GainNode | null = null
   private pumpOsc: OscillatorNode | null = null
   private pumpGain: GainNode | null = null
   private noiseSource: AudioBufferSourceNode | null = null
+  private suspendTimer: ReturnType<typeof setTimeout> | null = null
   private running = false
 
   isRunning(): boolean {
@@ -36,6 +36,11 @@ export class AirflowAudioEngine {
     if (typeof window === 'undefined') return false
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AudioCtx) return false
+
+    if (this.suspendTimer) {
+      clearTimeout(this.suspendTimer)
+      this.suspendTimer = null
+    }
 
     if (!this.ctx) {
       this.ctx = new AudioCtx()
@@ -99,7 +104,7 @@ export class AirflowAudioEngine {
     airFilter.Q.value = 0.85
 
     const airGain = ctx.createGain()
-    airGain.gain.value = 0.8
+    airGain.gain.value = 0.85
 
     noise.connect(airFilter)
     airFilter.connect(airGain)
@@ -108,7 +113,6 @@ export class AirflowAudioEngine {
 
     this.noiseSource = noise
     this.airFilter = airFilter
-    this.airGain = airGain
 
     // 2. Harmônico suave das pás (frequência proporcional ao RPM)
     const humOsc = ctx.createOscillator()
@@ -149,7 +153,7 @@ export class AirflowAudioEngine {
   }
 
   update(params: AirflowAudioParams): void {
-    if (!this.running || !this.ctx || !this.masterGain || !this.airFilter || !this.airGain || !this.humOsc || !this.humFilter || !this.humGain || !this.pumpGain) {
+    if (!this.running || !this.ctx || !this.masterGain || !this.airFilter || !this.humOsc || !this.humFilter || !this.humGain || !this.pumpGain) {
       return
     }
 
@@ -170,7 +174,6 @@ export class AirflowAudioEngine {
 
     this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.08)
     this.airFilter.frequency.setTargetAtTime(cutoffHz, now, 0.1)
-    this.airGain.gain.setTargetAtTime(0.85, now, 0.08)
 
     this.humOsc.frequency.setTargetAtTime(bladeHz, now, 0.1)
     this.humFilter.frequency.setTargetAtTime(bladeHz * 1.15, now, 0.1)
@@ -183,12 +186,24 @@ export class AirflowAudioEngine {
     this.running = false
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime
-      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.06)
+      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.05)
+      if (this.suspendTimer) clearTimeout(this.suspendTimer)
+      const ctxRef = this.ctx
+      this.suspendTimer = setTimeout(() => {
+        this.suspendTimer = null
+        if (!this.running && ctxRef.state === 'running') {
+          void ctxRef.suspend()
+        }
+      }, 200)
     }
   }
 
   dispose(): void {
     this.running = false
+    if (this.suspendTimer) {
+      clearTimeout(this.suspendTimer)
+      this.suspendTimer = null
+    }
     try {
       this.noiseSource?.stop()
       this.humOsc?.stop()
@@ -202,7 +217,6 @@ export class AirflowAudioEngine {
     this.ctx = null
     this.masterGain = null
     this.airFilter = null
-    this.airGain = null
     this.humOsc = null
     this.humFilter = null
     this.humGain = null

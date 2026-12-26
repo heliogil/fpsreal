@@ -27,7 +27,7 @@ import {
   type SimulationSummary,
 } from '@/lib/fan-profiles'
 import { solveAirflowClient, type FlowFieldResult } from '@/lib/airflow-webgpu'
-import { AirflowAudioEngine } from '@/lib/airflow-audio'
+import { AirflowAudioEngine, type AirflowAudioParams } from '@/lib/airflow-audio'
 import HardwareDetectChip from '@/components/HardwareDetectChip'
 
 const AirflowScene3D = dynamic(() => import('@/components/AirflowScene3D'), {
@@ -111,23 +111,23 @@ export default function AirflowPlayground({
   )
   const recs = useMemo(() => recommendFansForDeficit(fanId), [fanId])
   const noiseRef = useMemo(() => getNoiseReference(summary.totalDba), [summary.totalDba])
+  const audioParams = useMemo<AirflowAudioParams>(
+    () => ({
+      totalDba: summary.totalDba,
+      avgRpm: summary.avgActiveRpm,
+      activeFans: summary.activeCount,
+      hasPump: coolerMode !== 'air-tower',
+      gpuFanCount,
+    }),
+    [summary.totalDba, summary.avgActiveRpm, summary.activeCount, coolerMode, gpuFanCount],
+  )
 
   // Atualiza áudio comparativo em tempo real quando ligado e limpa ao desmontar
   useEffect(() => {
-    const engine = audioRef.current
-    if (!engine) return
     if (audioEnabled) {
-      engine.update({
-        totalDba: summary.totalDba,
-        avgRpm: summary.avgActiveRpm,
-        activeFans: summary.activeCount,
-        hasPump: coolerMode !== 'air-tower',
-        gpuFanCount,
-      })
-    } else {
-      engine.stop()
+      audioRef.current?.update(audioParams)
     }
-  }, [audioEnabled, summary.totalDba, summary.avgActiveRpm, summary.activeCount, coolerMode, gpuFanCount])
+  }, [audioEnabled, audioParams])
 
   useEffect(() => {
     return () => {
@@ -143,15 +143,8 @@ export default function AirflowPlayground({
     if (audioEnabled) {
       audioRef.current.stop()
       setAudioEnabled(false)
-    } else {
-      const ok = audioRef.current.start({
-        totalDba: summary.totalDba,
-        avgRpm: summary.avgActiveRpm,
-        activeFans: summary.activeCount,
-        hasPump: coolerMode !== 'air-tower',
-        gpuFanCount,
-      })
-      if (ok) setAudioEnabled(true)
+    } else if (audioRef.current.start(audioParams)) {
+      setAudioEnabled(true)
     }
   }
 
