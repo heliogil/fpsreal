@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "description": "Limiares v1 do filtro de relevancia do catalogo de jogos (Rei do FPS). Editavel sem deploy via env GAMES_RELEVANCE_CONFIG.",
+  "thresholds": {
+    "reviews_min": 500,
+    "metacritic_min": 75,
+    "discovery_reviews_min": 100,
+    "discovery_sources": [
+      "steam_topsellers",
+      "steam_mostplayed"
+    ]
+  },
+  "br_thresholds": {
+    "reviews_min": 50,
+    "metacritic_any": true,
+    "discovery_any": true
+  },
+  "overrides": {
+    "include": [],
+    "exclude": []
+  }
+}

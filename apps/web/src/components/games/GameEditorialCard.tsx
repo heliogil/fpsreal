@@ -22,6 +22,7 @@ export default function GameEditorialCard({ game, extraBadge, context = 'editori
       style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '18px 20px', color: 'var(--text)' }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        {game.is_br_studio && <span className="mono br-studio-badge">Feito no Brasil</span>}
         {atl && (
           <span
             className="mono"

@@ -25,6 +25,13 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+from .relevance import (
+    evaluate_game_relevance,
+    load_br_studios_config,
+    load_relevance_config,
+    summarize_relevance_funnel,
+)
+
 # Markup / script detection for hostile payloads (T30 sanitization gate)
 _HTML_TAG_RE = re.compile(r"<\s*/?\s*[a-zA-Z][^>]*>")
 _DANGEROUS_PATTERN_RE = re.compile(
@@ -267,11 +274,21 @@ def sync_sqlite_to_postgres(
                 )
                 _record_upsert_result(stats["game_stores"], bool(cur.fetchone()[0]))
 
-        # 2. games (awards always empty [])
+        # 2. games (awards always empty []; relevance & BR studio evaluated per cycle)
+        rel_config = load_relevance_config()
+        curated_br = load_br_studios_config()
+        reviews_by_appid: dict[int, tuple[Optional[int], Optional[int]]] = {}
+        for rrow in sq.execute("SELECT appid, steam_total, metacritic_score FROM game_reviews").fetchall():
+            reviews_by_appid[int(rrow["appid"])] = (
+                int(rrow["steam_total"]) if rrow["steam_total"] is not None else None,
+                int(rrow["metacritic_score"]) if rrow["metacritic_score"] is not None else None,
+            )
+
         game_rows = sq.execute("SELECT * FROM games").fetchall()
         stats["games"].source_rows = len(game_rows)
         valid_appids: set[int] = set()
         expected_active_v1 = 0
+        evaluated_relevance: list[dict[str, Any]] = []
         for row in game_rows:
             appid = int(row["appid"])
             title, err = sanitize_title(row["name"], max_len=300)
@@ -288,6 +305,34 @@ def sync_sqlite_to_postgres(
                 app_type = "other"
             is_active = bool(row["is_active"])
             in_v1 = bool(row["in_universe_v1"])
+            devs = sanitize_json_str_list(row["developers"])
+            pubs = sanitize_json_str_list(row["publishers"])
+            u_sources = sanitize_json_str_list(row["universe_sources"])
+            rev_total, mc_score = reviews_by_appid.get(appid, (None, None))
+            rel = evaluate_game_relevance(
+                appid=appid,
+                reviews_total=rev_total,
+                metacritic_score=mc_score,
+                universe_sources=u_sources,
+                developers=devs,
+                publishers=pubs,
+                config=rel_config,
+                curated_br_studios=curated_br,
+            )
+            evaluated_relevance.append(
+                {
+                    "appid": appid,
+                    "slug": slug,
+                    "title": title,
+                    "reviews_total": int(rev_total or 0),
+                    "metacritic_score": mc_score,
+                    "is_relevant": rel.is_relevant,
+                    "relevance_reasons": rel.relevance_reasons,
+                    "is_br_studio": rel.is_br_studio,
+                    "br_studio_match_source": rel.br_studio_match_source,
+                    "passes_standard_filter": rel.passes_standard_filter,
+                }
+            )
             valid_appids.add(appid)
             if is_active and in_v1:
                 expected_active_v1 += 1
@@ -297,12 +342,14 @@ def sync_sqlite_to_postgres(
                     INSERT INTO games (
                         appid, slug, name, developers, publishers, release_date_text, release_date,
                         genres, app_type, is_free, is_active, in_universe_v1, universe_sources,
-                        awards, last_priced_at, last_enriched_at, created_at, updated_at
+                        awards, is_relevant, relevance_reasons, is_br_studio, br_studio_match_source,
+                        last_priced_at, last_enriched_at, created_at, updated_at
                     )
                     VALUES (
                         %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s,
                         %s::jsonb, %s, %s, %s, %s, %s::jsonb,
-                        '[]'::jsonb, %s, %s, %s, %s
+                        '[]'::jsonb, %s, %s::jsonb, %s, %s,
+                        %s, %s, %s, %s
                     )
                     ON CONFLICT (appid) DO UPDATE SET
                         slug = EXCLUDED.slug,
@@ -318,6 +365,10 @@ def sync_sqlite_to_postgres(
                         in_universe_v1 = EXCLUDED.in_universe_v1,
                         universe_sources = EXCLUDED.universe_sources,
                         awards = '[]'::jsonb,
+                        is_relevant = EXCLUDED.is_relevant,
+                        relevance_reasons = EXCLUDED.relevance_reasons,
+                        is_br_studio = EXCLUDED.is_br_studio,
+                        br_studio_match_source = EXCLUDED.br_studio_match_source,
                         last_priced_at = EXCLUDED.last_priced_at,
                         last_enriched_at = EXCLUDED.last_enriched_at,
                         updated_at = EXCLUDED.updated_at
@@ -327,8 +378,8 @@ def sync_sqlite_to_postgres(
                         appid,
                         slug,
                         title,
-                        json.dumps(sanitize_json_str_list(row["developers"]), ensure_ascii=False),
-                        json.dumps(sanitize_json_str_list(row["publishers"]), ensure_ascii=False),
+                        json.dumps(devs, ensure_ascii=False),
+                        json.dumps(pubs, ensure_ascii=False),
                         rel_text,
                         _parse_iso_date(row["release_date"]),
                         json.dumps(sanitize_json_str_list(row["genres"]), ensure_ascii=False),
@@ -336,7 +387,11 @@ def sync_sqlite_to_postgres(
                         bool(row["is_free"]),
                         is_active,
                         in_v1,
-                        json.dumps(sanitize_json_str_list(row["universe_sources"]), ensure_ascii=False),
+                        json.dumps(u_sources, ensure_ascii=False),
+                        rel.is_relevant,
+                        json.dumps(rel.relevance_reasons, ensure_ascii=False),
+                        rel.is_br_studio,
+                        rel.br_studio_match_source,
                         _parse_iso_dt(row["last_priced_at"]),
                         _parse_iso_dt(row["last_enriched_at"]),
                         _parse_iso_dt(row["created_at"]) or now_utc,
@@ -801,6 +856,7 @@ def sync_sqlite_to_postgres(
                 "valid_games": len(valid_appids),
                 "expected_active_v1": expected_active_v1,
             },
+            "relevance_funnel": summarize_relevance_funnel(evaluated_relevance),
             "pg_counts": pg_counts,
             "tables": {k: v.to_dict() for k, v in stats.items()},
             "blocked_samples": blocked_samples,

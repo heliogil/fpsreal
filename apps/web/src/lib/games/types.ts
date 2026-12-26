@@ -138,6 +138,12 @@ export interface GameRecord {
   /** Campos editoriais editáveis (nunca publicar template 100% cru) */
   editorial: GameEditorialMeta
 
+  /** Filtro de relevância e estúdio BR calculados no sync (nunca no template) */
+  is_relevant?: boolean
+  relevance_reasons?: string[]
+  is_br_studio?: boolean
+  br_studio_match_source?: string | null
+
   updated_at: string
   source_mode?: GameDataSourceMode
 }

@@ -14,6 +14,7 @@ import {
 import { CROWNED_BUILD_PROFILES } from '@/lib/games/verdict'
 import GameEditorialCard from '@/components/games/GameEditorialCard'
 import GamePreviewBanner from '@/components/games/GamePreviewBanner'
+import GameSearchBox from '@/components/games/GameSearchBox'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +57,8 @@ export default async function JogosHubPage() {
           contra a referência do banco, o preço verdadeiro com DLCs essenciais e se roda nas builds coroadas do Rei.
         </p>
       </header>
+
+      <GameSearchBox />
 
       {/* Navegação dos cortes editoriais */}
       <section style={{ marginBottom: 36 }}>

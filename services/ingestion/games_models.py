@@ -68,6 +68,10 @@ class Game(Base):
     universe_sources: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     # Born EMPTY by contract: manual editorial curation only (never inferred).
     awards: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    is_relevant: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    relevance_reasons: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    is_br_studio: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    br_studio_match_source: Mapped[Optional[str]] = mapped_column(String(40))
     last_priced_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     last_enriched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(

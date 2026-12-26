@@ -11,7 +11,7 @@ import statistics
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_session
@@ -169,6 +169,10 @@ def _build_game_record(
             "updated_by": None,
             "updated_at": None,
         },
+        "is_relevant": bool(getattr(game, "is_relevant", False)),
+        "relevance_reasons": list(getattr(game, "relevance_reasons", None) or []),
+        "is_br_studio": bool(getattr(game, "is_br_studio", False)),
+        "br_studio_match_source": getattr(game, "br_studio_match_source", None),
         "updated_at": updated_dt.isoformat() if updated_dt else "",
     }
 
@@ -238,14 +242,28 @@ async def _hydrate_games(session: AsyncSession, games: list[Game]) -> list[dict[
 @router.get("", response_model=None)
 async def list_games(
     limit: int = Query(default=700, ge=1, le=2000),
+    only_relevant: bool = Query(default=True),
+    q: Optional[str] = Query(default=None, max_length=120),
     session: AsyncSession = Depends(get_session),
 ) -> list[dict[str, Any]]:
-    stmt = (
-        select(Game)
-        .where(Game.is_active.is_(True), Game.in_universe_v1.is_(True))
-        .order_by(desc(Game.last_priced_at), Game.appid)
-        .limit(limit)
-    )
+    term = (q or "").strip()
+    if term:
+        # Nominal search covers the entire collected universe (including non-relevant games)
+        pattern = f"%{term}%"
+        stmt = (
+            select(Game)
+            .where(
+                Game.is_active.is_(True),
+                or_(Game.name.ilike(pattern), Game.slug.ilike(pattern)),
+            )
+            .order_by(desc(Game.is_relevant), desc(Game.last_priced_at), Game.appid)
+            .limit(min(limit, 50))
+        )
+    else:
+        filters = [Game.is_active.is_(True), Game.in_universe_v1.is_(True)]
+        if only_relevant:
+            filters.append(Game.is_relevant.is_(True))
+        stmt = select(Game).where(*filters).order_by(desc(Game.last_priced_at), Game.appid).limit(limit)
     games = list((await session.execute(stmt)).scalars().all())
     return await _hydrate_games(session, games)
 

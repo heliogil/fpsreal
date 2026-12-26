@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: buildGameSeoTitle(game),
     description: buildGameSeoDescription(game),
     alternates: { canonical: `${SITE_URL}/jogos/${game.slug}` },
-    robots: gamesRobots(),
+    robots: game.is_relevant === false ? { index: false, follow: false } : gamesRobots(),
   }
 }
 
@@ -79,6 +79,7 @@ export default async function GameDetailPage({ params }: { params: Promise<{ slu
 
       <header style={{ marginBottom: 24 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+          {game.is_br_studio && <span className="mono br-studio-badge">Feito no Brasil</span>}
           {atl && (
             <span
               className="mono"
