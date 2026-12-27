@@ -10,6 +10,10 @@ log() {
   echo "[pcb-deploy] $(date -u +%Y-%m-%dT%H:%M:%SZ) $*"
 }
 
+clean_alembic_rev() {
+  printf '%s\n' "$1" | grep -v '^INFO ' | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//'
+}
+
 # 1. Evita execuções concorrentes
 exec 9>"$LOCK_FILE"
 if ! flock -n 9; then
@@ -113,6 +117,70 @@ log "[ROLLBACK_TAG] pcb-web-rollback:${TS} pcb-api-rollback:${TS}"
 git checkout -q -B main origin/main
 docker compose build pcb_api pcb_web
 docker compose up -d --no-deps pcb_api pcb_web
+
+# 6.5. Migrations Alembic obrigatórias (falha ruidosa: nunca imprime DEPLOY_OK nem faz downgrade automático)
+MIG_READY=0
+for i in $(seq 1 30); do
+  if docker exec pcb_api true >/dev/null 2>&1; then
+    MIG_READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$MIG_READY" -ne 1 ]; then
+  log "[DEPLOY_FAIL] migrations sha=${REMOTE_SHA} rollback_tag=${TS} — container pcb_api indisponivel para alembic"
+  exit 1
+fi
+
+set +e
+ALEMBIC_CURRENT_RAW="$(docker exec pcb_api alembic current 2>&1)"
+ALEMBIC_CURRENT_RC=$?
+ALEMBIC_HEADS_RAW="$(docker exec pcb_api alembic heads 2>&1)"
+ALEMBIC_HEADS_RC=$?
+set -e
+
+if [ "$ALEMBIC_CURRENT_RC" -ne 0 ] || [ "$ALEMBIC_HEADS_RC" -ne 0 ]; then
+  log "[DEPLOY_FAIL] migrations sha=${REMOTE_SHA} rollback_tag=${TS} — falha ao consultar alembic current/heads"
+  [ "$ALEMBIC_CURRENT_RC" -ne 0 ] && log "[DEPLOY_FAIL] alembic current: ${ALEMBIC_CURRENT_RAW}"
+  [ "$ALEMBIC_HEADS_RC" -ne 0 ] && log "[DEPLOY_FAIL] alembic heads: ${ALEMBIC_HEADS_RAW}"
+  exit 1
+fi
+
+ALEMBIC_CURRENT_BEFORE="$(clean_alembic_rev "$ALEMBIC_CURRENT_RAW")"
+ALEMBIC_HEADS="$(clean_alembic_rev "$ALEMBIC_HEADS_RAW")"
+log "[MIGRATIONS_CHECK] before='${ALEMBIC_CURRENT_BEFORE}' heads='${ALEMBIC_HEADS}'"
+
+set +e
+ALEMBIC_UPGRADE_OUT="$(docker exec pcb_api alembic upgrade head 2>&1)"
+ALEMBIC_UPGRADE_RC=$?
+set -e
+
+if [ "$ALEMBIC_UPGRADE_RC" -ne 0 ]; then
+  log "[DEPLOY_FAIL] migrations sha=${REMOTE_SHA} rollback_tag=${TS} rc=${ALEMBIC_UPGRADE_RC} — alembic upgrade head falhou"
+  log "[DEPLOY_FAIL] ${ALEMBIC_UPGRADE_OUT}"
+  exit 1
+fi
+
+set +e
+ALEMBIC_CURRENT_AFTER_RAW="$(docker exec pcb_api alembic current 2>&1)"
+ALEMBIC_CURRENT_AFTER_RC=$?
+set -e
+if [ "$ALEMBIC_CURRENT_AFTER_RC" -ne 0 ]; then
+  log "[DEPLOY_FAIL] migrations sha=${REMOTE_SHA} rollback_tag=${TS} — falha ao confirmar alembic current apos upgrade"
+  log "[DEPLOY_FAIL] ${ALEMBIC_CURRENT_AFTER_RAW}"
+  exit 1
+fi
+ALEMBIC_CURRENT_AFTER="$(clean_alembic_rev "$ALEMBIC_CURRENT_AFTER_RAW")"
+
+if [ "$ALEMBIC_CURRENT_BEFORE" = "$ALEMBIC_HEADS" ]; then
+  log "[MIGRATIONS_OK] sem migrations pendentes (current = head: ${ALEMBIC_CURRENT_AFTER})"
+else
+  log "[MIGRATIONS_OK] migrations aplicadas: ${ALEMBIC_CURRENT_BEFORE} -> ${ALEMBIC_CURRENT_AFTER}"
+  APPLIED_LINES="$(echo "$ALEMBIC_UPGRADE_OUT" | grep 'Running upgrade' || true)"
+  if [ -n "$APPLIED_LINES" ]; then
+    log "[MIGRATIONS_APPLIED] ${APPLIED_LINES}"
+  fi
+fi
 
 # 7. Health check (até 60x3s)
 for i in $(seq 1 60); do
