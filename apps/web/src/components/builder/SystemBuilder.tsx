@@ -18,6 +18,8 @@ import {
   isDemoOffer,
   formatStoreList,
   isAwinLink,
+  matchCatalogGpu,
+  guessGpuBrand,
   type BuilderOffer,
   type BuilderProduct,
   type SlotKey,
@@ -345,33 +347,12 @@ export default function SystemBuilder({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <HardwareDetectChip
           onUseGpu={(detectedName) => {
-            const norm = (s: string) =>
-              s
-                .toLowerCase()
-                .replace(/\b(nvidia|amd|intel|geforce|radeon)\b/g, '')
-                .replace(/[^a-z0-9]/g, '')
-            const target = norm(detectedName)
-            const hits = catalog.gpu
-              .filter((g) => {
-                const gn = norm(g.name)
-                return Boolean(target) && (gn.includes(target) || target.includes(gn))
-              })
-              .sort((a, b) => a.name.length - b.name.length)
-            const hit = hits[0]
+            const hit = matchCatalogGpu(catalog.gpu, detectedName)
             if (hit) {
               setSel((prev) => ({ ...prev, gpu: hit.id }))
               return true
             }
-            // Se a GPU detectada ainda não existe no catálogo (ex.: RX 9060 XT),
-            // avisa honestamente e abre a gaveta de GPUs filtrada pela marca.
-            const low = detectedName.toLowerCase()
-            const guessedBrand = low.includes('rx') || low.includes('radeon')
-              ? 'AMD'
-              : low.includes('rtx') || low.includes('gtx') || low.includes('geforce')
-                ? 'NVIDIA'
-                : low.includes('arc')
-                  ? 'Intel'
-                  : 'all'
+            const guessedBrand = guessGpuBrand(detectedName)
             openDrawer('gpu')
             if (guessedBrand !== 'all') setDrawerBrand(guessedBrand)
             return `${detectedName} ainda não está no catálogo de /montar — abrimos as GPUs ${guessedBrand !== 'all' ? guessedBrand : ''} para você escolher a equivalente.`

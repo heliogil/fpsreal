@@ -84,3 +84,30 @@ export function formatStoreList(stores: string[]): string {
 export function isAwinLink(o: BuilderOffer | null | undefined): boolean {
   return Boolean(o?.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
 }
+
+function normalizeGpuToken(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/\b(nvidia|amd|intel|geforce|radeon)\b/g, '')
+    .replace(/[^a-z0-9]/g, '')
+}
+
+export function matchCatalogGpu(gpus: BuilderProduct[], detectedName: string): BuilderProduct | null {
+  const target = normalizeGpuToken(detectedName)
+  if (!target) return null
+  const hits = gpus
+    .filter((g) => {
+      const gn = normalizeGpuToken(g.name)
+      return gn.includes(target) || target.includes(gn)
+    })
+    .sort((a, b) => a.name.length - b.name.length)
+  return hits[0] ?? null
+}
+
+export function guessGpuBrand(detectedName: string): 'AMD' | 'NVIDIA' | 'Intel' | 'all' {
+  const low = detectedName.toLowerCase()
+  if (low.includes('rx') || low.includes('radeon')) return 'AMD'
+  if (low.includes('rtx') || low.includes('gtx') || low.includes('geforce')) return 'NVIDIA'
+  if (low.includes('arc')) return 'Intel'
+  return 'all'
+}

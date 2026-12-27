@@ -16,7 +16,14 @@ import type {
   SimulationSummary,
 } from '@/lib/fan-profiles'
 import { getNoiseReference } from '@/lib/fan-profiles'
-import { CASE_X0, CASE_X1, CASE_Y0, CASE_Y1, type FlowFieldResult } from '@/lib/airflow-webgpu'
+import {
+  CASE_X0,
+  CASE_X1,
+  CASE_Y0,
+  CASE_Y1,
+  computeCaseFanPosition,
+  type FlowFieldResult,
+} from '@/lib/airflow-webgpu'
 
 export interface AirflowCaptureHandle {
   exportPng: (targetWidth: number, targetHeight: number, transparent: boolean) => string | null
@@ -671,54 +678,29 @@ export default function AirflowScene3D({
     const fanSize = 120 * MM // 1.20
     const fanDepth = 25 * MM // 0.25
     const radThick = 27 * MM // 0.27
-    const psuBottomY = H - 86 * MM - 0.08
-    const verticalRadH = Math.min(275 * MM, psuBottomY - 0.28)
-    const verticalRadTopY = psuBottomY - 0.01 // encostado na base da Fonte ATX!
-    // As 2 fans (240 mm) ficam encaixadas na face INTERNA do radiador (abaixo do tanque superior de 30 mm)
-    const verticalFanMidY = verticalRadTopY - 30 * MM - fanSize / 2
-    const verticalFanLowY = verticalFanMidY - fanSize - 0.02
 
     for (const s of slotsRef.current) {
       const fanGroup = new THREE.Group()
 
-      // Posicionamento físico real em mm (quando há radiador AIO, o radiador vai por fora na chapa e as fans por dentro!)
-      let fx = nxToX(s.nx)
-      let fy = nyToY(s.ny)
+      // Posicionamento físico compartilhado (single source of truth com airflow-webgpu.ts):
+      // coordenada tangencial vem de computeCaseFanPosition; profundidade na chapa considera radiador AIO.
+      const sharedPos = computeCaseFanPosition(s, caseLayout, D / 10, H / 10)
+      let fx = (sharedPos.cx - 0.5) * D
+      let fy = sharedPos.cy * H
       const onFrontAio = coolerMode === 'aio-240-front-in' && (s.id === 'front-low' || s.id === 'front-mid')
       const onTopAio = coolerMode === 'aio-240-top-out' && (s.id === 'top-front' || s.id === 'top-rear')
 
       if (s.face === 'front') {
         fx = -D / 2 + (onFrontAio ? radThick : 0) + fanDepth / 2 + 0.07
-        if (caseLayout === 'vertical-tower') {
-          fy =
-            s.id === 'front-low'
-              ? verticalFanLowY
-              : s.id === 'front-mid'
-                ? verticalFanMidY
-                : H - 0.85
-        } else {
-          const baseY = 92 * MM + 0.75
-          fy = s.id === 'front-low' ? baseY : s.id === 'front-mid' ? baseY + fanSize + 0.04 : baseY + (fanSize + 0.04) * 2
-        }
         fanGroup.rotation.y = Math.PI / 2
       } else if (s.face === 'rear') {
         fx = D / 2 - fanDepth / 2 - 0.07
-        fy = H - 0.95
         fanGroup.rotation.y = Math.PI / 2
       } else if (s.face === 'top') {
         fy = H - (onTopAio ? radThick : 0) - fanDepth / 2 - 0.07
-        fx =
-          caseLayout === 'vertical-tower'
-            ? s.id === 'top-rear'
-              ? D / 2 - 0.78
-              : -D / 2 + 0.78
-            : s.id === 'top-front'
-              ? -0.45
-              : 0.82
         fanGroup.rotation.x = Math.PI / 2
       } else if (s.face === 'bottom') {
         fy = caseLayout === 'vertical-tower' ? fanDepth / 2 + 0.07 : 92 * MM + fanDepth / 2 + 0.07
-        fx = caseLayout === 'vertical-tower' ? 0.0 : s.id === 'bottom-front' ? -0.55 : 0.72
         fanGroup.rotation.x = Math.PI / 2
       }
 
