@@ -74,8 +74,8 @@ def create_app() -> FastAPI:
     # Routers — imported here so module-level errors surface as ImportError
     # during app construction rather than at first request.
     from routers import (
-        accounts, admin, alerts, builds, clips, compatibility, fps, games, go, health, interior, melhor, offers, products,
-        specs, track, upgrade, visuals, vs, wizard,
+        accounts, admin, alerts, builds, clips, compatibility, fps, games, go, health, interior, melhor,
+        ml_notifications, offers, products, specs, track, upgrade, visuals, vs, wizard,
     )
 
     app.include_router(health.router)
@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
     app.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
     app.include_router(accounts.router, prefix="/accounts", tags=["accounts"])
     app.include_router(clips.router, prefix="/clips", tags=["clips"])
+    app.include_router(ml_notifications.router, prefix="/ml/notifications", tags=["ml-notifications"])
     app.include_router(admin.router, prefix="/admin", tags=["admin"])
 
     @app.get("/", tags=["meta"])

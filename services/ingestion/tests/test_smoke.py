@@ -34,6 +34,7 @@ EXPECTED_ROUTES = {
     "/vs/{sku_a}/{sku_b}",
     "/melhor/",
     "/melhor/{budget}",
+    "/ml/notifications",
 }
 
 
