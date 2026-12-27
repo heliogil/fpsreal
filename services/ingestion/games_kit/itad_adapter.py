@@ -10,8 +10,6 @@ from __future__ import annotations
 import os
 from typing import Any, Optional
 
-import httpx
-
 ITAD_BASE = "https://api.isthereanydeal.com"
 USER_AGENT = "ReiDoFPS-GamesKit/0.1 (+https://reidofps.com.br)"
 
@@ -48,6 +46,15 @@ class IsThereAnyDealAdapter:
     def lookup_steam_game(self, steam_appid: int) -> dict[str, Any]:
         if not self.configured:
             return self.status()
+        try:
+            import httpx
+        except ImportError:
+            return {
+                "adapter_slug": self.adapter_slug,
+                "configured": True,
+                "status": "unavailable",
+                "reason": "Dependencia opcional 'httpx' ausente no ambiente.",
+            }
         try:
             r = httpx.get(
                 f"{ITAD_BASE}/games/lookup/v1",

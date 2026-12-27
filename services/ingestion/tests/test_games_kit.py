@@ -317,6 +317,24 @@ def test_itad_adapter_stops_cleanly_without_key(monkeypatch):
     assert st["action_owner"] == "helio"
 
 
+def test_itad_adapter_survives_missing_httpx(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def _block_httpx(name, *args, **kwargs):
+        if name == "httpx":
+            raise ImportError("blocked for test")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setenv("ITAD_API_KEY", "dummy-not-real")
+    monkeypatch.setattr(builtins, "__import__", _block_httpx)
+    itad = IsThereAnyDealAdapter()
+    res = itad.lookup_steam_game(1245620)
+    assert res["status"] == "unavailable"
+    assert "httpx" in res["reason"]
+
+
 def test_cli_machine_ready_commands(tmp_path: Path, capsys):
     state = tmp_path / "g_state.json"
     db_path = tmp_path / "g.sqlite3"
