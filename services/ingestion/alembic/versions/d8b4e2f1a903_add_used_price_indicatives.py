@@ -1,7 +1,7 @@
 """add used_price_indicatives table
 
 Revision ID: d8b4e2f1a903
-Revises: c7e2f4a8b109
+Revises: d8f3a1c5e210
 Create Date: 2026-12-30
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision = "d8b4e2f1a903"
-down_revision = "c7e2f4a8b109"
+down_revision = "d8f3a1c5e210"
 branch_labels = None
 depends_on = None
 
