@@ -9,8 +9,10 @@ from .sample import SampleAdapter
 from .kabum import KabumAdapter
 from .mercadolivre import MercadoLivreAdapter
 from .terabyte import TerabyteAdapter
+from .shopee import ShopeeAdapter
 
 __all__ = [
     "PriceAdapter", "RawOffer",
     "SampleAdapter", "KabumAdapter", "MercadoLivreAdapter", "TerabyteAdapter",
+    "ShopeeAdapter",
 ]

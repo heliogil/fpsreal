@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-30",
+  "rule": "Apenas lojas oficiais (shopType=1 / Shopee Mall) de varejistas ou marcas BR conhecidas, verificadas diretamente na Open API / pagina da loja.",
+  "shops": [
+    {
+      "shop_id": 1930141978,
+      "name": "Kabum",
+      "shop_type": [1],
+      "url": "https://shopee.com.br/shop/1930141978",
+      "verification_evidence": "productOfferV2 retornou shopName='Kabum', shopType=[1] (Shopee Mall Oficial) em RM750e (CP-9020295-BR, R$ 763.32) e ASUS PRIME A620AM-K (90MB1GX0-M0EAY0, R$ 455.54).",
+      "verified_at": "2026-12-30",
+      "active": true
+    },
+    {
+      "shop_id": 627750190,
+      "name": "Pichau",
+      "shop_type": [1],
+      "url": "https://shopee.com.br/shop/627750190",
+      "verification_evidence": "productOfferV2 retornou shopName='Pichau', shopType=[1] (Shopee Mall Oficial) em Corsair RM750e (CP-9020295-BR, R$ 791.90).",
+      "verified_at": "2026-12-30",
+      "active": true
+    },
+    {
+      "shop_id": 1929663743,
+      "name": "Magalu",
+      "shop_type": [1],
+      "url": "https://shopee.com.br/shop/1929663743",
+      "verification_evidence": "shopOfferV2(keyword='magalu', shopType=[1]) retornou shopName='Magalu', shopType=[1] (Shopee Mall Oficial), ratingStar=4.9.",
+      "verified_at": "2026-12-30",
+      "active": true
+    },
+    {
+      "shop_id": 1242225817,
+      "name": "Logitech",
+      "shop_type": [1],
+      "url": "https://shopee.com.br/shop/1242225817",
+      "verification_evidence": "shopOfferV2(keyword='logitech', shopType=[1]) retornou shopName='Logitech', shopType=[1] (Shopee Mall Oficial), ratingStar=5.0.",
+      "verified_at": "2026-12-30",
+      "active": true
+    },
+    {
+      "shop_id": 362895213,
+      "name": "Redragon Official Store",
+      "shop_type": [1],
+      "url": "https://shopee.com.br/shop/362895213",
+      "verification_evidence": "shopOfferV2(keyword='redragon', shopType=[1]) retornou shopName='Redragon Official Store', shopType=[1] (Shopee Mall Oficial), ratingStar=4.9.",
+      "verified_at": "2026-12-30",
+      "active": true
+    }
+  ]
+}

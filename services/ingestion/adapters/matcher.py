@@ -12,6 +12,7 @@ _REJECT_WORDS = (
     "notebook", "laptop", "usado", "seminovo", "recondicionado",
     "caixa vazia", "suporte", "adaptador", "cabo ", "adesivo",
     "waterblock", "backplate avulso", "riser", "keycap", "pelicula",
+    "alphacool", "placa traseira", "pc gamer", "computador gamer",
 )
 
 # Minimum plausible BRL price per category to filter out accessories/cables.
@@ -80,6 +81,10 @@ def _violates_variant_guard(norm_title: str, prod: dict) -> bool:
         for suf in _GPU_SUFFIXES:
             if (f" {suf} " in t) != (f" {suf} " in pname):
                 return True
+        if sku == "gpu-rx-580-2304sp" and "2048" in t:
+            return True
+        if sku == "gpu-rx-580-2048sp" and "2304" in t:
+            return True
 
     elif cat == "cpu":
         m = re.search(r"\b(\d{4,5}[a-z0-9]{0,3})\b", pname)
@@ -177,7 +182,7 @@ def match_product(
         # "ryzen" is a stopword and "5" is filtered out by len < 2).
         if cat != "cpu" and " processador " in t:
             continue
-        if cat == "cpu" and any(w in t for w in (" radeon ", " geforce ", " placa de video ", " placa video ", " rtx ", " gtx ", " rx ")):
+        if cat == "cpu" and any(w in t for w in (" placa mae ", " placa m e ", " radeon ", " geforce ", " placa de video ", " placa video ", " rtx ", " gtx ", " rx ")):
             continue
         if cat == "gpu" and any(w in t for w in (" processador ", " ryzen ", " threadripper ", " core i3 ", " core i5 ", " core i7 ", " core i9 ")):
             continue
