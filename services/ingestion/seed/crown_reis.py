@@ -31,7 +31,8 @@ import urllib.request
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from compat_core import Part, evaluate, has_required_compat_specs, has_unknown_critical_check
-from seed.performance_data import CPU_CALIBRATION, CPU_CALIBRATION_GRADE
+from piso_gamer import classify_gpu_piso
+from seed.performance_data import CPU_CALIBRATION, CPU_CALIBRATION_GRADE, GPU_CALIBRATION_GRADE
 from tiers import MIN_AIRFLOW, RANK_GAMES, RANK_RESOLUTION, TIERS, Tier
 
 SLOTS = ["cpu", "gpu", "ram", "motherboard", "storage", "psu", "case", "cooler"]
@@ -167,8 +168,18 @@ def is_part_eligible(cat: str, sku: str, specs: Optional[dict]) -> bool:
     """Elegibilidade do SKU para entrar em coroação/builds automáticas."""
     if not has_required_compat_specs(cat, specs):
         return False
-    if cat == "cpu" and (sku not in CPU_CALIBRATION or CPU_CALIBRATION_GRADE.get(sku) not in ("A", "B")):
-        return False  # FPS sem medição grau A/B (palpite ou grau C) — não pode ser Rei
+    if cat == "cpu":
+        if specs and specs.get("is_apu"):
+            return False  # APU recebe rotulo 'Base para upgrade', nunca build 'gamer'
+        if sku not in CPU_CALIBRATION or CPU_CALIBRATION_GRADE.get(sku) not in ("A", "B"):
+            return False  # FPS sem medição grau A/B (palpite ou grau C) — não pode ser Rei
+    if cat == "gpu":
+        grade = GPU_CALIBRATION_GRADE.get(sku)
+        if grade == "C":
+            return False  # grau C nunca entra em coroa
+        agg = (specs or {}).get("fps_1080p_agg")
+        if agg is not None and not classify_gpu_piso(float(agg))["gamer_eligible"]:
+            return False  # abaixo_do_piso (piso_gamer_v1) nunca entra em build gamer
     return True
 
 

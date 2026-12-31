@@ -675,6 +675,37 @@ class BuildAirflowState(Base):
     )
 
 
+class UsedPriceIndicative(Base):
+    """Weekly used-market price indicative (OLX / ML usado). NEVER an offer."""
+
+    __tablename__ = "used_price_indicatives"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    product_sku: Mapped[str] = mapped_column(String(100), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), nullable=False)
+    n_raw: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    n_valid: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    n_stale_45d_removed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    n_outliers_removed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    median_brl: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    p25_brl: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    p75_brl: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="ok", nullable=False)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    meta: Mapped[Optional[dict]] = mapped_column(JSONB)
+
+    __table_args__ = (
+        CheckConstraint("source IN ('olx','ml_usado')", name="used_price_indicatives_source_check"),
+        CheckConstraint(
+            "status IN ('ok','insufficient_sample','blocked','error')",
+            name="used_price_indicatives_status_check",
+        ),
+    )
+
+
 # Public model registry — handy for Alembic ``--autogenerate`` and for
 # tests that need to iterate every mapped class.
 ALL_MODELS = [
@@ -695,4 +726,5 @@ ALL_MODELS = [
     BuildSession,
     BuildClearance,
     BuildAirflowState,
+    UsedPriceIndicative,
 ]

@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from deps import get_db
 from models import Merchant, Offer, Product, Variant
+from piso_gamer import classify_apu_piso, classify_gpu_piso, get_piso_threshold_fps, is_piso_gamer_enabled
+from seed.performance_data import GPU_CALIBRATION_GRADE
 
 router = APIRouter(tags=["products"])
 
@@ -51,9 +53,24 @@ class ProductOut(BaseModel):
     cheapest_offer: Optional[OfferSummary] = None
     offer_label: Optional[str] = None
     amazon_link: Optional[AmazonLinkOut] = None
+    piso_gamer: Optional[dict] = None
+    fps_grade: Optional[str] = None
 
     class Config:
         from_attributes = True
+
+
+def _piso_for_product(p: Product, threshold_fps: float, enabled: bool) -> tuple[Optional[dict], Optional[str]]:
+    if not enabled:
+        return None, None
+    specs = p.specs or {}
+    if p.category == "gpu":
+        agg = specs.get("fps_1080p_agg")
+        return classify_gpu_piso(float(agg) if agg is not None else None, threshold_fps=threshold_fps), GPU_CALIBRATION_GRADE.get(p.sku)
+    if p.category == "cpu" and specs.get("is_apu"):
+        igpu_agg = specs.get("igpu_fps_1080p_agg")
+        return classify_apu_piso(float(igpu_agg) if igpu_agg is not None else None, threshold_fps=threshold_fps), "C"
+    return None, None
 
 
 @router.get("/", response_model=List[ProductOut])
@@ -82,8 +99,11 @@ async def list_products(
 
     out: List[ProductOut] = []
     cheapest_map, amz_map, label_map = await _cheapest_offers_by_product(db, [p.id for p in products])
+    piso_enabled = is_piso_gamer_enabled()
+    piso_thr = get_piso_threshold_fps() if piso_enabled else 0.0
     for p in products:
         cheapest = cheapest_map.get(p.id)
+        piso_info, fps_grade = _piso_for_product(p, piso_thr, piso_enabled)
         out.append(
             ProductOut(
                 id=p.id,
@@ -98,6 +118,8 @@ async def list_products(
                 cheapest_offer=cheapest,
                 offer_label=label_map.get(p.id),
                 amazon_link=amz_map.get(p.id),
+                piso_gamer=piso_info,
+                fps_grade=fps_grade,
             )
         )
     return out
@@ -110,6 +132,9 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)) -> Pr
     if product is None:
         raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
     cheapest_map, amz_map, label_map = await _cheapest_offers_by_product(db, [product_id])
+    piso_enabled = is_piso_gamer_enabled()
+    piso_thr = get_piso_threshold_fps() if piso_enabled else 0.0
+    piso_info, fps_grade = _piso_for_product(product, piso_thr, piso_enabled)
     return ProductOut(
         id=product.id,
         sku=product.sku,
@@ -123,6 +148,8 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)) -> Pr
         cheapest_offer=cheapest_map.get(product_id),
         offer_label=label_map.get(product_id),
         amazon_link=amz_map.get(product_id),
+        piso_gamer=piso_info,
+        fps_grade=fps_grade,
     )
 
 

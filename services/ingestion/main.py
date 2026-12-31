@@ -75,7 +75,7 @@ def create_app() -> FastAPI:
     # during app construction rather than at first request.
     from routers import (
         accounts, admin, alerts, builds, clips, compatibility, fps, games, go, health, interior, melhor,
-        ml_notifications, offers, products, specs, track, upgrade, visuals, vs, wizard,
+        ml_notifications, offers, products, specs, track, upgrade, used_prices, visuals, vs, wizard,
     )
 
     app.include_router(health.router)
@@ -89,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(compatibility.router, prefix="/compatibility", tags=["compatibility"])
     app.include_router(interior.router, prefix="/interior", tags=["interior"])
     app.include_router(upgrade.router, prefix="/upgrade", tags=["upgrade"])
+    app.include_router(used_prices.router, prefix="/used-prices", tags=["used-prices"])
     app.include_router(track.router, prefix="/track", tags=["tracking"])
     app.include_router(go.router, prefix="/go", tags=["redirect"])
     app.include_router(vs.router, prefix="/vs", tags=["vs"])

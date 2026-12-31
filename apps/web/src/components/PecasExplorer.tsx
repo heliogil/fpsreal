@@ -17,6 +17,31 @@ export type AmazonLink = {
   link_only: boolean
 }
 
+export type PisoGamerInfo = {
+  version: string
+  anchor_sku: string
+  threshold_fps: number
+  suite_fps: number | null
+  status: 'acima_do_piso' | 'abaixo_do_piso' | 'sem_dados' | string
+  ratio: number | null
+  label: string
+  gamer_eligible: boolean
+  is_apu?: boolean
+  build_label?: string
+}
+
+export type UsedIndicative = {
+  product_sku: string
+  source: 'olx' | 'ml_usado' | string
+  n_valid: number
+  median_brl: number
+  p25_brl: number
+  p75_brl: number
+  collected_at: string
+  label: string
+  is_offer: boolean
+}
+
 export type CatalogPart = {
   id: number
   sku: string
@@ -27,6 +52,8 @@ export type CatalogPart = {
   cheapest_offer?: CatalogOffer | null
   offer_label?: string | null
   amazon_link?: AmazonLink | null
+  piso_gamer?: PisoGamerInfo | null
+  fps_grade?: string | null
 }
 
 type FpsMap = Record<number, Record<string, number>>
@@ -95,13 +122,66 @@ function isAwin(o: CatalogOffer): boolean {
   return Boolean(o.affiliate_url && o.affiliate_url.toLowerCase().includes('awin1.com'))
 }
 
-function OfferCell({ part }: { part: CatalogPart }) {
+function PisoBadge({ part }: { part: CatalogPart }) {
+  const pg = part.piso_gamer
+  if (!pg) return null
+  if (pg.is_apu) {
+    return (
+      <span
+        className="mono text-[10px] px-1.5 py-0.5 rounded ml-1.5 align-middle"
+        style={{ background: 'var(--bg-2)', color: 'var(--accent-2)', border: '1px solid var(--line)' }}
+      >
+        {pg.build_label || 'Base para upgrade'}
+      </span>
+    )
+  }
+  if (pg.status === 'abaixo_do_piso') {
+    return (
+      <span
+        className="mono text-[10px] px-1.5 py-0.5 rounded ml-1.5 align-middle"
+        style={{ background: 'rgba(234,179,8,0.12)', color: '#eab308', border: '1px solid rgba(234,179,8,0.35)' }}
+      >
+        Abaixo do Piso Gamer
+      </span>
+    )
+  }
+  return null
+}
+
+function UsedIndicativeNote({ items }: { items?: UsedIndicative[] }) {
+  if (!items || items.length === 0) return null
+  return (
+    <div className="flex flex-col items-end gap-0.5 mt-1">
+      {items.map((u) => (
+        <div
+          key={`${u.product_sku}-${u.source}`}
+          className="mono text-[10px] text-right"
+          style={{ color: 'var(--dim)', maxWidth: 260 }}
+          title={u.label}
+        >
+          <span>{u.label}:</span>{' '}
+          <strong style={{ color: 'var(--text)' }}>{fmtBrl(u.median_brl)}</strong>{' '}
+          <span style={{ color: 'var(--dim2)' }}>
+            (p25–p75: {fmtBrl(u.p25_brl)}–{fmtBrl(u.p75_brl)})
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function OfferCell({ part, used }: { part: CatalogPart; used?: UsedIndicative[] }) {
   const o = validOffer(part)
   const amz = part.amazon_link
   const label = part.offer_label || 'Menor oferta'
 
   if (!o && !amz) {
-    return <span className="mono text-xs" style={{ color: 'var(--dim2)' }}>sem oferta ativa</span>
+    return (
+      <div className="flex flex-col items-end">
+        <span className="mono text-xs" style={{ color: 'var(--dim2)' }}>sem oferta ativa</span>
+        <UsedIndicativeNote items={used} />
+      </div>
+    )
   }
   const href = o ? o.affiliate_url || o.url : null
   return (
@@ -149,6 +229,7 @@ function OfferCell({ part }: { part: CatalogPart }) {
           direto (adblock)
         </a>
       )}
+      <UsedIndicativeNote items={used} />
     </div>
   )
 }
@@ -157,13 +238,16 @@ export default function PecasExplorer({
   byCategory,
   initialCpuId,
   initialFps,
+  usedBySku = {},
 }: {
   byCategory: Record<CatKey, CatalogPart[]>
   initialCpuId: number | null
   initialFps: FpsMap
+  usedBySku?: Record<string, UsedIndicative[]>
 }) {
   const [activeCat, setActiveCat] = useState<CatKey>('gpu')
   const [gpuView, setGpuView] = useState<'fps' | 'specs'>('fps')
+  const [priceTrack, setPriceTrack] = useState<'novo' | 'usado'>('novo')
   const [res, setRes] = useState<Res>('1080p')
   const [cpuId, setCpuId] = useState<number | null>(initialCpuId)
   const [fpsByGpu, setFpsByGpu] = useState<FpsMap>(initialFps)
@@ -211,11 +295,16 @@ export default function PecasExplorer({
         return true
       })
       .sort((a, b) => {
+        if (activeCat === 'gpu' && priceTrack === 'usado') {
+          const ua = usedBySku[a.sku]?.[0]?.median_brl ?? 9999999
+          const ub = usedBySku[b.sku]?.[0]?.median_brl ?? 9999999
+          return ua - ub
+        }
         const pa = validOffer(a)?.price_brl ?? 9999999
         const pb = validOffer(b)?.price_brl ?? 9999999
         return pa - pb
       })
-  }, [activeItems, activeCat, brand, onlyInStock, minVram, query])
+  }, [activeItems, activeCat, brand, onlyInStock, minVram, query, priceTrack, usedBySku])
 
   const selectedCpu = cpus.find((c) => c.id === cpuId)
 
@@ -334,6 +423,30 @@ export default function PecasExplorer({
 
               {gpuView === 'fps' && (
                 <>
+                  {Object.keys(usedBySku).length > 0 && (
+                    <div className="flex rounded-lg overflow-hidden" role="group" aria-label="Trilha de custo-benefício" style={{ border: '1px solid var(--line)' }}>
+                      {(
+                        [
+                          ['novo', 'Novo (loja)'],
+                          ['usado', 'Usado (indicativo)'],
+                        ] as const
+                      ).map(([t, lbl]) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setPriceTrack(t)}
+                          className="px-2.5 py-2 text-xs font-semibold whitespace-nowrap"
+                          style={{
+                            background: priceTrack === t ? 'var(--accent)' : 'var(--bg-2)',
+                            color: priceTrack === t ? 'var(--accent-ink)' : 'var(--dim)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--line)' }}>
                     {RESOLUTIONS.map((r) => (
                       <button
@@ -415,7 +528,10 @@ export default function PecasExplorer({
                 {filtered.map((g) => (
                   <tr key={g.id} style={{ borderBottom: '1px solid var(--line2)' }}>
                     <td className="py-3 pr-4">
-                      <div style={{ fontWeight: 600, color: 'var(--strong)' }}>{g.name}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--strong)' }}>
+                        {g.name}
+                        <PisoBadge part={g} />
+                      </div>
                       <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim)' }}>
                         {specVal(g, 'vram_gb')}GB VRAM · {specVal(g, 'tdp_w')}W · {specVal(g, 'length_mm')}mm ·{' '}
                         <a href={`/upgrade?tab=gpu&gpu=${encodeURIComponent(g.name)}`} style={{ color: 'var(--accent-2)' }}>
@@ -433,7 +549,7 @@ export default function PecasExplorer({
                       )
                     })}
                     <td className="text-right py-3 pl-4">
-                      <OfferCell part={g} />
+                      <OfferCell part={g} used={usedBySku[g.sku]} />
                     </td>
                   </tr>
                 ))}
@@ -469,7 +585,10 @@ export default function PecasExplorer({
                 style={{ padding: '14px 18px' }}
               >
                 <div className="md:col-span-3 min-w-0">
-                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{g.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>
+                    {g.name}
+                    <PisoBadge part={g} />
+                  </div>
                   <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim2)' }}>
                     {g.brand ?? '—'} ·{' '}
                     <a href={`/upgrade?tab=gpu&gpu=${encodeURIComponent(g.name)}`} style={{ color: 'var(--accent-2)' }}>
@@ -486,7 +605,7 @@ export default function PecasExplorer({
                   ))}
                 </div>
                 <div className="md:col-span-3 flex justify-start md:justify-end">
-                  <OfferCell part={g} />
+                  <OfferCell part={g} used={usedBySku[g.sku]} />
                 </div>
               </div>
             )
@@ -551,7 +670,10 @@ export default function PecasExplorer({
                 style={{ padding: '14px 18px' }}
               >
                 <div className="md:col-span-4 min-w-0">
-                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>{item.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--strong)' }}>
+                    {item.name}
+                    <PisoBadge part={item} />
+                  </div>
                   <div className="mono text-xs mt-0.5" style={{ color: 'var(--dim2)' }}>
                     {item.brand ?? '—'} · {item.sku}
                   </div>

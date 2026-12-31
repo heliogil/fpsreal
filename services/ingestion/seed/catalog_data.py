@@ -68,10 +68,18 @@ GPU_POWER_CONNECTOR = {
     "gpu-rtx-5060-ti": "8pin", "gpu-rtx-5060": "8pin", "gpu-rtx-5050": "8pin",
     "gpu-rtx-4090": "12vhpwr", "gpu-rtx-4070-super": "12vhpwr",
     "gpu-rtx-4060-ti": "8pin", "gpu-rtx-4060": "8pin", "gpu-rtx-3060": "8pin",
+    "gpu-rtx-3050-8gb": "8pin", "gpu-rtx-3050-6gb": "none",
+    "gpu-gtx-1660-super": "8pin", "gpu-gtx-1650-super": "6pin",
+    "gpu-gtx-1650": "none", "gpu-gtx-1060-6gb": "6pin",
     "gpu-rx-9070-xt": "8x2", "gpu-rx-9070-gre": "8x2",
     "gpu-rx-9060-xt": "8pin", "gpu-rx-9050": "8pin",
     "gpu-rx-7900-xtx": "8x2", "gpu-rx-7800-xt": "8x2", "gpu-rx-7700-xt": "8x2",
-    "gpu-rx-7600": "8pin", "gpu-rx-6600": "8pin",
+    "gpu-rx-7600": "8pin", "gpu-rx-6700-xt": "8+6pin",
+    "gpu-rx-6650-xt": "8pin", "gpu-rx-6600-xt": "8pin", "gpu-rx-6600": "8pin",
+    "gpu-rx-5500-xt-8gb": "8pin",
+    "gpu-rx-580-2304sp": "8pin", "gpu-rx-580-2048sp": "8pin", "gpu-rx-570": "8pin",
+    "gpu-arc-b580": "8pin", "gpu-arc-b570": "8pin",
+    "gpu-arc-a770-16gb": "8+6pin", "gpu-arc-a750": "8+6pin", "gpu-arc-a580": "8x2",
 }
 
 # fps_1080p_agg = aggregate 1080p high/ultra FPS used as the raw signal for
@@ -113,6 +121,28 @@ GPUS = [
     ("gpu-rx-7700-xt",    "Radeon RX 7700 XT",          "AMD",    245, 267, 12, "PCIe 4.0", 103, 2.5),
     ("gpu-rx-7600",       "Radeon RX 7600",             "AMD",    165, 204,  8, "PCIe 4.0",  70, 2.0),
     ("gpu-rx-6600",       "Radeon RX 6600",             "AMD",    132, 190,  8, "PCIe 4.0",  52, 2.0),
+    # ── Onda Brasileiro Médio (2026-12-30) — ver seed/gpu_calibration_dataset.json ──
+    # Camada 1 (Grau A direto de Tom's Hardware 4388.html; 3050 6GB = Grau C proxy; 1660S = Grau B 1 ponte)
+    ("gpu-rx-6700-xt",    "Radeon RX 6700 XT",          "AMD",    230, 267, 12, "PCIe 4.0",  79, 2.0),
+    ("gpu-rx-6650-xt",    "Radeon RX 6650 XT",          "AMD",    180, 240,  8, "PCIe 4.0",  64, 2.0),
+    ("gpu-rx-6600-xt",    "Radeon RX 6600 XT",          "AMD",    160, 204,  8, "PCIe 4.0",  63, 2.0),
+    ("gpu-rtx-3050-8gb",  "GeForce RTX 3050 8GB",       "NVIDIA", 130, 242,  8, "PCIe 4.0",  45, 2.0),
+    ("gpu-rtx-3050-6gb",  "GeForce RTX 3050 6GB",       "NVIDIA",  70, 178,  6, "PCIe 4.0",  36, 2.0),
+    ("gpu-gtx-1660-super","GeForce GTX 1660 SUPER",     "NVIDIA", 125, 229,  6, "PCIe 3.0",  39, 2.0),
+    # Camada 2 — Intel Arc (B580/B570 Grau A direto 4388.html; A-series Grau B 1 ponte 4388-2.html)
+    ("gpu-arc-b580",      "Intel Arc B580 12GB",        "Intel",  190, 272, 12, "PCIe 4.0",  72, 2.2),
+    ("gpu-arc-b570",      "Intel Arc B570 10GB",        "Intel",  150, 242, 10, "PCIe 4.0",  64, 2.0),
+    ("gpu-arc-a770-16gb", "Intel Arc A770 16GB",        "Intel",  225, 267, 16, "PCIe 4.0",  65, 2.0),
+    ("gpu-arc-a750",      "Intel Arc A750 8GB",         "Intel",  225, 267,  8, "PCIe 4.0",  60, 2.0),
+    ("gpu-arc-a580",      "Intel Arc A580 8GB",         "Intel",  185, 250,  8, "PCIe 4.0",  55, 2.0),
+    # Camada 3 — Entrada/Usado (RX 580 2304SP = ancora piso_gamer_v1; NUNCA fundir com 2048SP)
+    ("gpu-rx-5500-xt-8gb","Radeon RX 5500 XT 8GB",      "AMD",    130, 240,  8, "PCIe 4.0",  33, 2.0),
+    ("gpu-rx-580-2304sp", "Radeon RX 580 8GB (2304SP)", "AMD",    185, 241,  8, "PCIe 3.0",  30, 2.0),
+    ("gpu-rx-580-2048sp", "Radeon RX 580 8GB (2048SP)", "AMD",    150, 241,  8, "PCIe 3.0",  24, 2.0),
+    ("gpu-gtx-1650-super","GeForce GTX 1650 SUPER",     "NVIDIA", 100, 178,  4, "PCIe 3.0",  29, 2.0),
+    ("gpu-gtx-1060-6gb",  "GeForce GTX 1060 6GB",       "NVIDIA", 120, 250,  6, "PCIe 3.0",  27, 2.0),
+    ("gpu-rx-570",        "Radeon RX 570 4GB",          "AMD",    150, 241,  4, "PCIe 3.0",  24, 2.0),
+    ("gpu-gtx-1650",      "GeForce GTX 1650 4GB",       "NVIDIA",  75, 166,  4, "PCIe 3.0",  23, 2.0),
 ]
 
 CPUS = [
@@ -129,7 +159,20 @@ CPUS = [
     ("cpu-i5-13400f",    "Core i5-13400F",           "Intel", "LGA1700", 65, 10, 16, False, "budget"),
     ("cpu-i5-12600kf",   "Core i5-12600KF",          "Intel", "LGA1700",125, 10, 16, False, "mid"),
     ("cpu-i5-12400f",    "Core i5-12400F",           "Intel", "LGA1700", 65,  6, 12, False, "budget"),
+    # APUs — Onda Brasileiro Médio (2026-12-30); FPS da iGPU em campo proprio (APU_IGPU_SPECS)
+    ("cpu-r7-8700g",     "Ryzen 7 8700G",            "AMD",   "AM5",     65,  8, 16, True,  "mid"),
+    ("cpu-r5-8600g",     "Ryzen 5 8600G",            "AMD",   "AM5",     65,  6, 12, True,  "budget"),
+    ("cpu-r7-5700g",     "Ryzen 7 5700G",            "AMD",   "AM4",     65,  8, 16, True,  "budget"),
+    ("cpu-r5-5600g",     "Ryzen 5 5600G",            "AMD",   "AM4",     65,  6, 12, True,  "budget"),
 ]
+
+# FPS da iGPU em campo proprio — NUNCA misturar com fps_1080p_agg de GPU dedicada.
+APU_IGPU_SPECS = {
+    "cpu-r7-8700g": {"is_apu": True, "igpu_name": "Radeon 780M", "igpu_fps_1080p_agg": 23},
+    "cpu-r5-8600g": {"is_apu": True, "igpu_name": "Radeon 760M", "igpu_fps_1080p_agg": 21},
+    "cpu-r7-5700g": {"is_apu": True, "igpu_name": "Radeon Vega 8", "igpu_fps_1080p_agg": 13},
+    "cpu-r5-5600g": {"is_apu": True, "igpu_name": "Radeon Vega 7", "igpu_fps_1080p_agg": 12},
+}
 
 # height_mm = altura do módulo COM dissipador (fonte: ficha do fabricante).
 # Vengeance LPX é a linha *low-profile* da Corsair (LPX = Low Profile eXtreme);
@@ -249,10 +292,12 @@ def build_products() -> list[dict]:
                           "airflow_resistance_factor": round(0.18 + 0.09 * slots, 2)},
         })
     for sku, name, brand, socket, tdp, cores, threads, igpu, tier in CPUS:
+        apu_extra = APU_IGPU_SPECS.get(sku, {})
         products.append({
             "sku": sku, "name": name, "category": "cpu", "brand": brand,
             "specs": {"socket": socket, "tdp_w": tdp, "cores": cores,
-                      "threads": threads, "igpu": igpu, "game_tier": tier},
+                      "threads": threads, "igpu": igpu, "game_tier": tier,
+                      **apu_extra},
             "footprint": None,
         })
     for sku, name, brand, mem_type, speed, cap, layout, height_mm in RAM:

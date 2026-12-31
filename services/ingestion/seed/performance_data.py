@@ -260,6 +260,19 @@ def _load_multibench_source_urls() -> dict[str, str]:
 
 CPU_CALIBRATION_SOURCE_URL: dict[str, str] = _load_multibench_source_urls()
 
+
+def _load_gpu_calibration_grades() -> dict[str, str]:
+    """Grau de confianca de FPS por GPU (dataset multibancada da onda).
+    Grau C nunca entra em coroa."""
+    ds_path = Path(__file__).resolve().parent / "gpu_calibration_dataset.json"
+    if not ds_path.exists():
+        return {}
+    ds = json.loads(ds_path.read_text(encoding="utf-8"))
+    return {sku: rec["grade"] for sku, rec in ds.get("gpus", {}).items() if rec.get("grade")}
+
+
+GPU_CALIBRATION_GRADE: dict[str, str] = _load_gpu_calibration_grades()
+
 # Every CPU in the catalog gets FPS rows (scaled by its tier factor), so any
 # build's CPU has real estimates — no tier-mapping hack downstream.
 FPS_MATRIX_CPUS = [row[0] for row in CPUS]

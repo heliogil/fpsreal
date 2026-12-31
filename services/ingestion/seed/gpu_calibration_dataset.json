@@ -1,0 +1,258 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-12-30",
+  "wave": "brasileiro_medio",
+  "anchor_gpu": "gpu-rtx-5090",
+  "anchor_fps_1080p_agg": 203.8,
+  "piso_gamer_version": "piso_gamer_v1",
+  "piso_gamer_anchor_sku": "gpu-rx-580-2304sp",
+  "equivalence_tolerance_pct": 5.0,
+  "grade_policy": {
+    "A": "Leitura direta na bancada principal Tom's Hardware GPU Benchmarks Hierarchy 2026 (4388.html, Ryzen 7 9800X3D, 11 jogos 1080p Ultra geomean). Elegivel para coroa.",
+    "B": "Uma ponte de equivalencia verificada (mediana de 7 GPUs compartilhadas, k=0.842167) da tabela legada Tom's Hardware (4388-2.html) para a ancora 2026. Elegivel para coroa se >= Piso Gamer.",
+    "C": "Proxy por razao percentual documentada (sem bancada direta/1-ponte para a ancora). NUNCA entra em coroa."
+  },
+  "benches": {
+    "toms_2026": {
+      "name": "Tom's Hardware — GPU Benchmarks Hierarchy 2026 (11-game 1080p Ultra geomean)",
+      "url": "https://www.tomshardware.com/reviews/gpu-hierarchy,4388.html",
+      "date": "2026-06-24",
+      "cpu": "Ryzen 7 9800X3D",
+      "resolution": "1080p Ultra",
+      "games_count": 11,
+      "mean_type": "geometric",
+      "has_anchor": true
+    },
+    "toms_legacy": {
+      "name": "Tom's Hardware — GPU Benchmarks Hierarchy Legacy (2020-2024, 1080p Ultra)",
+      "url": "https://www.tomshardware.com/reviews/gpu-hierarchy,4388-2.html",
+      "date": "2024-12-01",
+      "resolution": "1080p Ultra",
+      "mean_type": "geometric",
+      "has_anchor": false,
+      "bridge_target_bench": "toms_2026",
+      "bridge_shared_gpus": [
+        "gpu-rtx-3050-8gb",
+        "gpu-rtx-3060",
+        "gpu-rtx-4060",
+        "gpu-rx-6600",
+        "gpu-rx-6600-xt",
+        "gpu-rx-6700-xt",
+        "gpu-rx-7600"
+      ],
+      "bridge_scale_k": 0.842167,
+      "bridge_stdev": 0.025847,
+      "notes": "Ponte por mediana das razoes (2026 / legacy) em 7 GPUs compartilhadas: RTX 4060 (0.8422), RX 7600 (0.8524), RX 6700 XT (0.7992), RX 6600 XT (0.8394), RTX 3060 12GB (0.8506), RX 6600 (0.7960), RTX 3050 8GB (0.8593)."
+    },
+    "proxy_ratio": {
+      "name": "Razao percentual documentada (Tom's Hardware / TechPowerUp launch reviews)",
+      "url": "https://www.tomshardware.com/reviews/gpu-hierarchy,4388.html",
+      "date": "2026-12-30",
+      "has_anchor": false,
+      "notes": "Grau C: proxy para SKUs ausentes das duas tabelas geomean completas. Nunca elegivel para coroa."
+    }
+  },
+  "gpus": {
+    "gpu-rx-6600": {
+      "raw_by_bench": { "toms_2026": 51.9, "toms_legacy": 65.2 },
+      "fps_1080p_agg": 52,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "existing_verified"
+    },
+    "gpu-rx-6600-xt": {
+      "raw_by_bench": { "toms_2026": 62.7, "toms_legacy": 74.7 },
+      "fps_1080p_agg": 63,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "new"
+    },
+    "gpu-rx-6650-xt": {
+      "raw_by_bench": { "toms_2026": 64.3 },
+      "fps_1080p_agg": 64,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "new"
+    },
+    "gpu-rtx-3060": {
+      "raw_by_bench": { "toms_2026": 61.5, "toms_legacy": 72.3 },
+      "fps_1080p_agg": 62,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "bridge_reference"
+    },
+    "gpu-rtx-3050-8gb": {
+      "raw_by_bench": { "toms_2026": 44.6, "toms_legacy": 51.9 },
+      "fps_1080p_agg": 45,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "new"
+    },
+    "gpu-rtx-3050-6gb": {
+      "raw_by_bench": { "proxy_ratio": 35.7 },
+      "fps_1080p_agg": 36,
+      "grade": "C",
+      "source_bench": "proxy_ratio",
+      "wave_status": "new",
+      "proxy_of": "gpu-rtx-3050-8gb",
+      "proxy_multiplier": 0.80,
+      "notes": "Grau C (nao entra em coroa): ~20% abaixo da RTX 3050 8GB (44.6 x 0.80 = 35.7) conforme reviews de lancamento Tom's Hardware / TechPowerUp (70W, GA107, 96-bit, slot-powered)."
+    },
+    "gpu-rx-6700-xt": {
+      "raw_by_bench": { "toms_2026": 79.2, "toms_legacy": 99.1 },
+      "fps_1080p_agg": 79,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "new"
+    },
+    "gpu-rtx-4060": {
+      "raw_by_bench": { "toms_2026": 71.5, "toms_legacy": 84.9 },
+      "fps_1080p_agg": 72,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "existing_verified"
+    },
+    "gpu-rx-7600": {
+      "raw_by_bench": { "toms_2026": 69.9, "toms_legacy": 82.0 },
+      "fps_1080p_agg": 70,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "existing_verified"
+    },
+    "gpu-arc-b580": {
+      "raw_by_bench": { "toms_2026": 71.5 },
+      "fps_1080p_agg": 72,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "existing_completed",
+      "notes": "Completa GPU existente que estava com specs vazias e FPS zerado em /pecas."
+    },
+    "gpu-arc-b570": {
+      "raw_by_bench": { "toms_2026": 63.5 },
+      "fps_1080p_agg": 64,
+      "grade": "A",
+      "source_bench": "toms_2026",
+      "wave_status": "new"
+    },
+    "gpu-arc-a770-16gb": {
+      "raw_by_bench": { "toms_legacy": 76.9 },
+      "fps_1080p_agg": 65,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-arc-a750": {
+      "raw_by_bench": { "toms_legacy": 70.8 },
+      "fps_1080p_agg": 60,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-arc-a580": {
+      "raw_by_bench": { "toms_legacy": 65.1 },
+      "fps_1080p_agg": 55,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-gtx-1660-super": {
+      "raw_by_bench": { "toms_legacy": 46.8 },
+      "fps_1080p_agg": 39,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-rx-5500-xt-8gb": {
+      "raw_by_bench": { "toms_legacy": 39.7 },
+      "fps_1080p_agg": 33,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-rx-580-2304sp": {
+      "raw_by_bench": { "toms_legacy": 35.3 },
+      "fps_1080p_agg": 30,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new",
+      "notes": "ANCORA piso_gamer_v1. Polaris 20 XTX completo (2304 SP, 36 CU, 8GB GDDR5 8Gbps, 185W). NUNCA fundir com 2048SP."
+    },
+    "gpu-rx-580-2048sp": {
+      "raw_by_bench": { "proxy_ratio": 24.1 },
+      "fps_1080p_agg": 24,
+      "grade": "C",
+      "source_bench": "proxy_ratio",
+      "wave_status": "new",
+      "proxy_of": "gpu-rx-570",
+      "proxy_multiplier": 1.02,
+      "notes": "Grau C (nao entra em coroa): variante chinesa/OEM com silicio Polaris 20 XL de RX 570 (2048 SP, 32 CU, 1750MHz mem, ~+40MHz boost -> ~+2% sobre RX 570). NUNCA fundir com 2304SP."
+    },
+    "gpu-gtx-1650-super": {
+      "raw_by_bench": { "toms_legacy": 33.9 },
+      "fps_1080p_agg": 29,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-gtx-1060-6gb": {
+      "raw_by_bench": { "toms_legacy": 32.1 },
+      "fps_1080p_agg": 27,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-rx-570": {
+      "raw_by_bench": { "toms_legacy": 28.1 },
+      "fps_1080p_agg": 24,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new"
+    },
+    "gpu-gtx-1650": {
+      "raw_by_bench": { "toms_legacy": 27.0 },
+      "fps_1080p_agg": 23,
+      "grade": "B",
+      "source_bench": "toms_legacy",
+      "wave_status": "new",
+      "notes": "Baseline GDDR5 (27.0 legacy -> 22.7 bridged). Variante GDDR6 = 28.8 legacy -> 24.3 bridged."
+    }
+  },
+  "apus": {
+    "cpu-r7-8700g": {
+      "igpu_name": "Radeon 780M (12 CU, RDNA 3)",
+      "igpu_fps_1080p_agg": 23,
+      "grade": "C",
+      "proxy_of": "gpu-gtx-1650",
+      "proxy_multiplier": 1.00,
+      "source": "Tom's Hardware CPU/APU Reviews + TechPowerUp (DDR5-6000 dual-channel stock)",
+      "notes": "Grau C (iGPU em campo proprio, distinto de GPU dedicada): Radeon 780M stock DDR5-6000 acompanha GTX 1650 GDDR5 em rasterizacao 1080p."
+    },
+    "cpu-r5-8600g": {
+      "igpu_name": "Radeon 760M (8 CU, RDNA 3)",
+      "igpu_fps_1080p_agg": 21,
+      "grade": "C",
+      "proxy_of": "cpu-r7-8700g",
+      "proxy_multiplier": 0.91,
+      "source": "Tom's Hardware CPU Hierarchy (Radeon 760M ~91% da 780M em 1080p)",
+      "notes": "Grau C (iGPU em campo proprio): ~10% abaixo do Ryzen 7 8700G em 1080p stock."
+    },
+    "cpu-r7-5700g": {
+      "igpu_name": "Radeon Vega 8 (8 CU, GCN 5)",
+      "igpu_fps_1080p_agg": 13,
+      "grade": "C",
+      "proxy_of": "cpu-r7-8700g",
+      "proxy_multiplier": 0.552,
+      "source": "Tom's Hardware review (Ryzen 7 8700G ~81% mais rapido que 5700G em 1080p geomean)",
+      "notes": "Grau C (iGPU em campo proprio): 1 / 1.81 = 0.552 x 22.7 = 12.5 -> 13."
+    },
+    "cpu-r5-5600g": {
+      "igpu_name": "Radeon Vega 7 (7 CU, GCN 5)",
+      "igpu_fps_1080p_agg": 12,
+      "grade": "C",
+      "proxy_of": "cpu-r5-8600g",
+      "proxy_multiplier": 0.581,
+      "source": "Tom's Hardware review (Ryzen 5 8600G ~72% mais rapido que 5600G em 1080p geomean)",
+      "notes": "Grau C (iGPU em campo proprio): 1 / 1.72 = 0.581 x 20.7 = 12.0 -> 12."
+    }
+  }
+}

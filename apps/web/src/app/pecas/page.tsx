@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { cached } from '@/lib/server-cache'
-import PecasExplorer, { type CatalogPart } from '@/components/PecasExplorer'
+import PecasExplorer, { type CatalogPart, type UsedIndicative } from '@/components/PecasExplorer'
 
 export const metadata: Metadata = {
   title: 'Catálogo de Peças — GPUs, CPUs, Placas-mãe, RAM, SSDs e Fontes | Rei do FPS',
@@ -35,6 +35,7 @@ async function jget<T>(path: string, fallback: T): Promise<T> {
 
 export default async function PecasPage() {
   const all = await jget<CatalogPart[]>('/products/?limit=200', [])
+  const usedBySku = await jget<Record<string, UsedIndicative[]>>('/used-prices/', {})
   const byCategory: Record<CatKey, CatalogPart[]> = {
     gpu: all.filter((p) => p.category === 'gpu'),
     cpu: all.filter((p) => p.category === 'cpu'),
@@ -88,6 +89,7 @@ export default async function PecasPage() {
         byCategory={byCategory}
         initialCpuId={refCpu?.id ?? null}
         initialFps={fpsByGpu}
+        usedBySku={usedBySku}
       />
     </main>
   )
