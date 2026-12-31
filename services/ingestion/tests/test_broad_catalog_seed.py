@@ -40,9 +40,10 @@ def test_parse_meupc_entry_quarantines_missing_model_number() -> None:
 
 def test_matcher_blocks_variant_errors() -> None:
     cat = build_products()
-    # GPU VRAM + sufixo XT
+    # GPU VRAM + sufixo XT (gpu-rx-6600-xt entrou na Onda Brasileiro Medio; nao pode cair em gpu-rx-6600)
     assert match_product("PowerColor Radeon RX 7600 XT Hellhound 16GB", 2500.0, cat) is None
-    assert match_product("Sapphire Radeon RX 6600 XT Nitro+ 8GB", 1800.0, cat) is None
+    xt_hit = match_product("Sapphire Radeon RX 6600 XT Nitro+ 8GB", 1800.0, cat)
+    assert xt_hit is not None and xt_hit["sku"] == "gpu-rx-6600-xt"
     # Cooler AK400 subvariantes
     assert match_product("DeepCool AK400 Digital 120mm Preto", 250.0, cat) is None
     assert match_product("DeepCool AK400 G2 Digital NYX 120mm", 280.0, cat) is None
